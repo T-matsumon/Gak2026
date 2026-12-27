@@ -147,8 +147,9 @@ export function computePlayerStats(state: GameState): ComputedStats {
       'trueBossDmg',
       'skillPower',
     ] as const) {
-      if (base[key]) {
-        pct[key] += base[key];
+      const val = base[key];
+      if (val) {
+        pct[key] += val;
       }
     }
     for (const affix of item.affixes) {

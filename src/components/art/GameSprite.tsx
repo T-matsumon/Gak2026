@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 const pngAvailabilityCache = new Map<string, boolean>();
 
@@ -12,7 +12,7 @@ type GameSpriteProps = {
   assetKey: string;
   alt: string;
   className?: string;
-  fallback: React.ReactNode;
+  fallback: ReactNode;
 };
 
 /**

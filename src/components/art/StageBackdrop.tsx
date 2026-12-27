@@ -51,8 +51,8 @@ export function StageBackdrop({
     );
   }
 
-  const isInf = areaId === 'infinite';
-  const area = isInf ? null : AREA_MAP[areaId];
+  const area = areaId === 'infinite' ? null : AREA_MAP[areaId];
+  const isInf = area === null;
   const skyTop = area?.skyTop ?? '#1e1b4b';
   const skyBottom = area?.skyBottom ?? '#38bdf8';
   const ground = area?.groundColor ?? '#4f46e5';

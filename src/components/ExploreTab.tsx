@@ -30,8 +30,8 @@ export function ExploreTab({
   onSimulateQuickOffline,
 }: ExploreTabProps) {
   const [pulse, setPulse] = useState(0);
-  const isInfinite = state.currentArea === 'infinite';
-  const area = isInfinite ? null : AREA_MAP[state.currentArea];
+  const area = state.currentArea === 'infinite' ? null : AREA_MAP[state.currentArea];
+  const isInfinite = area === null;
   const currentBoss = area ? BOSS_MAP[area.bossId] : null;
   const fallbackEnemy = area ? ENEMY_MAP[area.enemyIds[0]] : ENEMY_MAP.waddle_dee;
   const enemySpriteKey = lastEncounter?.enemySpriteKey ?? fallbackEnemy.spriteKey;

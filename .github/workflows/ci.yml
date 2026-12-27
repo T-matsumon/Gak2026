@@ -2,10 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/initial-game]
   pull_request:
-    branches: [main]
+    branches: [main, feat/initial-game]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   verify:
@@ -26,42 +29,64 @@ jobs:
       - name: TypeScript typecheck
         run: |
           set -o pipefail
-          npm run typecheck 2>&1 | tee /tmp/typecheck.log || {
-            echo "::error::$(tail -n 30 /tmp/typecheck.log | tr '\n' ' ')"
+          npm run typecheck 2>&1 | tee /tmp/ci-error.log || {
+            echo "::error::$(tail -n 30 /tmp/ci-error.log | tr '\n' ' ')"
             exit 1
           }
 
       - name: Engine unit tests
         run: |
           set -o pipefail
-          npm run test:engine 2>&1 | tee /tmp/test.log || {
-            echo "::error::$(tail -n 30 /tmp/test.log | tr '\n' ' ')"
+          npm run test:engine 2>&1 | tee /tmp/ci-error.log || {
+            echo "::error::$(tail -n 30 /tmp/ci-error.log | tr '\n' ' ')"
             exit 1
           }
 
       - name: 90-day balance simulator (strict)
         run: |
           set -o pipefail
-          npm run simulate:strict 2>&1 | tee /tmp/sim.log || {
-            echo "::error::$(tail -n 30 /tmp/sim.log | tr '\n' ' ')"
+          npm run simulate:strict 2>&1 | tee /tmp/ci-error.log || {
+            echo "::error::$(tail -n 30 /tmp/ci-error.log | tr '\n' ' ')"
             exit 1
           }
 
       - name: Production PWA build
         run: |
           set -o pipefail
-          npm run build 2>&1 | tee /tmp/build.log || {
-            echo "::error::$(tail -n 30 /tmp/build.log | tr '\n' ' ')"
+          npm run build 2>&1 | tee /tmp/ci-error.log || {
+            echo "::error::$(tail -n 30 /tmp/ci-error.log | tr '\n' ' ')"
             exit 1
           }
 
       - name: Offline bundle audit
-        run: npm run check:offline
+        run: |
+          set -o pipefail
+          npm run check:offline 2>&1 | tee /tmp/ci-error.log || {
+            echo "::error::$(tail -n 30 /tmp/ci-error.log | tr '\n' ' ')"
+            exit 1
+          }
 
       - name: Install Playwright Chromium for smoke test
         run: |
-          npm install --no-save playwright
-          npx playwright install --with-deps chromium
+          set -o pipefail
+          (npm install --no-save playwright && npx playwright install --with-deps chromium) 2>&1 | tee /tmp/ci-error.log || {
+            exit 1
+          }
 
       - name: Mobile 390x844 & Offline reload smoke test
-        run: npm run smoke
+        run: |
+          set -o pipefail
+          npm run smoke 2>&1 | tee /tmp/ci-error.log || {
+            echo "::error::$(tail -n 30 /tmp/ci-error.log | tr '\n' ' ')"
+            exit 1
+          }
+
+      - name: Post failure details to commit comment
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f /tmp/ci-error.log ]; then
+            BODY="$(printf 'CI failed on run %s:\n```\n%s\n```' "${GITHUB_RUN_ID}" "$(tail -n 40 /tmp/ci-error.log)")"
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/comments" -f body="$BODY" || true
+          fi

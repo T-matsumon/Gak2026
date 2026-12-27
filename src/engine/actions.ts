@@ -275,8 +275,8 @@ function grantBossVictoryRewards(
   now: number,
   options?: { isInfiniteFloor?: number },
 ): NonNullable<BattleResult['rewards']> {
-  const isInf = bossId === 'infinite_guardian' && options?.isInfiniteFloor;
-  const boss = isInf ? getInfiniteGuardianBoss(options.isInfiniteFloor!) : BOSS_MAP[bossId];
+  const infFloor = bossId === 'infinite_guardian' ? options?.isInfiniteFloor : undefined;
+  const boss = infFloor !== undefined ? getInfiniteGuardianBoss(infFloor) : BOSS_MAP[bossId];
   const stats = computePlayerStats(state);
 
   const exp = Math.round(boss.expReward * stats.expMult);
@@ -340,8 +340,8 @@ function grantBossVictoryRewards(
   }
 
   // Boss equipment drops (guaranteed Rare+ or Epic+ for late bosses)
-  const itemLevel = isInf
-    ? 46 + Math.floor(options!.isInfiniteFloor! * 1.2)
+  const itemLevel = infFloor !== undefined
+    ? 46 + Math.floor(infFloor * 1.2)
     : typeof boss.areaId === 'number'
       ? Math.max(2, boss.areaId * 6)
       : 48;

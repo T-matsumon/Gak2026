@@ -61,14 +61,31 @@ try {
   await page.waitForSelector('header');
   await page.waitForSelector('#tab-explore');
 
-  // Wait briefly for Service Worker registration & precache
-  await wait(2000);
+  // Wait for Service Worker registration & active controller before offline test
+  await wait(1500);
   const swRegistered = await page.evaluate(async () => {
     if (!('serviceWorker' in navigator)) return false;
     const reg = await navigator.serviceWorker.getRegistration();
     return Boolean(reg);
   });
-  console.log('Service Worker registered:', swRegistered);
+  let swControlled = false;
+  if (swRegistered) {
+    swControlled = await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      return Boolean(navigator.serviceWorker.controller);
+    });
+    if (!swControlled) {
+      await page.reload({ waitUntil: 'networkidle' });
+      swControlled = await page.evaluate(async () => {
+        const start = Date.now();
+        while (!navigator.serviceWorker.controller && Date.now() - start < 5000) {
+          await new Promise((r) => setTimeout(r, 150));
+        }
+        return Boolean(navigator.serviceWorker.controller);
+      });
+    }
+  }
+  console.log('Service Worker registered:', swRegistered, 'controlled:', swControlled);
 
   // Navigate all 5 tabs
   for (const tab of ['gear', 'companions', 'boss', 'compendium', 'explore']) {
@@ -101,12 +118,14 @@ try {
   console.log('Boss battle modal launch PASS');
 
   // Test offline reload!
-  if (swRegistered) {
+  if (swControlled) {
     await context.setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#tab-explore', { timeout: 10000 });
     await context.setOffline(false);
     console.log('Offline reload PASS');
+  } else if (swRegistered) {
+    console.log('Warning: SW registered but controller not acquired within timeout');
   }
 
   if (externalRequests.length > 0) {

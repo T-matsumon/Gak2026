@@ -103,13 +103,12 @@ export function App({ offlineReady }: { offlineReady: boolean }) {
   }, []);
 
   const commitState = useCallback((updater: (draft: GameState) => void) => {
-    setState((prev) => {
-      const next = cloneState(prev);
-      updater(next);
-      next.lastSavedAt = Date.now();
-      saveToLocalStorage(next);
-      return next;
-    });
+    const next = cloneState(stateRef.current);
+    updater(next);
+    next.lastSavedAt = Date.now();
+    saveToLocalStorage(next);
+    stateRef.current = next;
+    setState(next);
   }, []);
 
   // Process initial offline progress on boot (>= 60 seconds away)
@@ -165,21 +164,19 @@ export function App({ offlineReady }: { offlineReady: boolean }) {
     const speedFactor = Math.max(1, computePlayerStats(stateRef.current).offlineSpeedMult);
     const intervalMs = Math.max(1100, Math.round(2400 / speedFactor));
     const timer = window.setInterval(() => {
-      let outcome: RealtimeExploreOutcome | null = null;
-      setState((prev) => {
-        const next = cloneState(prev);
-        outcome = runSingleExploreEncounter(next, Date.now());
-        if (outcome.droppedItem && (outcome.droppedItem.rarity === 'legendary' || outcome.droppedItem.rarity === 'mythic')) {
-          soundEngine.playSe('drop_legendary');
-        } else if (outcome.droppedItem && (outcome.droppedItem.rarity === 'rare' || outcome.droppedItem.rarity === 'epic')) {
-          soundEngine.playSe('drop_rare');
-        }
-        if (outcome.halberdUnlocked) {
-          showToast('究極報酬「戦艦ハルバード」解放！');
-        }
-        return next;
-      });
-      if (outcome) setLastEncounter(outcome);
+      const next = cloneState(stateRef.current);
+      const outcome = runSingleExploreEncounter(next, Date.now());
+      if (outcome.droppedItem && (outcome.droppedItem.rarity === 'legendary' || outcome.droppedItem.rarity === 'mythic')) {
+        soundEngine.playSe('drop_legendary');
+      } else if (outcome.droppedItem && (outcome.droppedItem.rarity === 'rare' || outcome.droppedItem.rarity === 'epic')) {
+        soundEngine.playSe('drop_rare');
+      }
+      if (outcome.halberdUnlocked) {
+        showToast('究極報酬「戦艦ハルバード」解放！');
+      }
+      stateRef.current = next;
+      setState(next);
+      setLastEncounter(outcome);
     }, intervalMs);
     return () => window.clearInterval(timer);
   }, [activeBattle, offlineReport, showToast, state.arena?.inRest, state.currentArea, state.equipped.relics]);

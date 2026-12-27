@@ -10,6 +10,7 @@ import type {
   CompendiumProgress,
   CompanionId,
   CopyAbilityId,
+  EquipmentItem,
   GameState,
   RelicId,
 } from './types.ts';
@@ -99,7 +100,7 @@ export function checkAchievements(state: GameState): AchievementId[] {
     state.equipped.armor,
     state.equipped.accessory,
     ...state.inventory,
-  ].filter((x) => x !== null);
+  ].filter((x): x is EquipmentItem => x !== null);
 
   const highestRarity = allItems.reduce(
     (max, item) => Math.max(max, rarityRank(item.rarity)),
