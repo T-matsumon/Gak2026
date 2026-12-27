@@ -23,12 +23,13 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-// Allowed non-network namespace URLs embedded by React / SVG / Workbox comments
+// Allowed non-network namespace / license comment URLs embedded by React / SVG / Tailwind / Workbox
 const ALLOWED_URL_PREFIXES = [
   'http://www.w3.org/',
   'https://www.w3.org/',
   'https://reactjs.org/',
   'https://react.dev/',
+  'https://tailwindcss.com',
   'https://github.com/GoogleChrome/workbox',
   'https://developer.chrome.com/',
   'https://fonts.googleapis.com/nope',
