@@ -74,9 +74,10 @@ jobs:
           }
 
       - name: Mobile 390x844 & Offline reload smoke test
+        timeout-minutes: 3
         run: |
           set -o pipefail
-          npm run smoke 2>&1 | tee /tmp/ci-error.log || {
+          timeout 120 npm run smoke 2>&1 | tee /tmp/ci-error.log || {
             echo "::error::$(tail -n 30 /tmp/ci-error.log | tr '\n' ' ')"
             exit 1
           }

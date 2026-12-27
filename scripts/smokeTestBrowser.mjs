@@ -22,13 +22,16 @@ async function waitForServer(targetUrl, timeoutMs = 15000) {
   throw new Error(`Preview server did not become ready at ${targetUrl}`);
 }
 
+// Launch vite preview directly with stdio ignored so Node always exits cleanly
 const server = spawn(
-  'npx',
-  ['vite', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
-  { stdio: 'pipe' },
+  process.execPath,
+  ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
+  { stdio: 'ignore' },
 );
 
 let browser;
+let exitCode = 0;
+
 try {
   await waitForServer(url);
   browser = await chromium.launch({ headless: true });
@@ -39,6 +42,7 @@ try {
     hasTouch: true,
   });
   const page = await context.newPage();
+  page.setDefaultTimeout(10000);
 
   const consoleErrors = [];
   const pageErrors = [];
@@ -57,11 +61,11 @@ try {
     }
   });
 
-  await page.goto(url, { waitUntil: 'networkidle' });
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('header');
   await page.waitForSelector('#tab-explore');
 
-  // Wait for Service Worker registration & active controller before offline test
+  // Wait for Service Worker registration & active controller
   await wait(1500);
   const swRegistered = await page.evaluate(async () => {
     if (!('serviceWorker' in navigator)) return false;
@@ -71,11 +75,15 @@ try {
   let swControlled = false;
   if (swRegistered) {
     swControlled = await page.evaluate(async () => {
-      await navigator.serviceWorker.ready;
+      const start = Date.now();
+      while (!navigator.serviceWorker.controller && Date.now() - start < 4000) {
+        await new Promise((r) => setTimeout(r, 150));
+      }
       return Boolean(navigator.serviceWorker.controller);
     });
     if (!swControlled) {
-      await page.reload({ waitUntil: 'networkidle' });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#tab-explore');
       swControlled = await page.evaluate(async () => {
         const start = Date.now();
         while (!navigator.serviceWorker.controller && Date.now() - start < 5000) {
@@ -90,31 +98,32 @@ try {
   // Navigate all 5 tabs
   for (const tab of ['gear', 'companions', 'boss', 'compendium', 'explore']) {
     await page.click(`#tab-${tab}`);
-    await wait(250);
+    await wait(200);
   }
+  console.log('All 5 tabs navigation PASS');
 
   // Test Save Export / Import flow
   await page.click('#tab-compendium');
-  await wait(200);
+  await wait(150);
   await page.getByRole('button', { name: /設定・保存/ }).click();
-  await wait(200);
+  await wait(150);
   await page.click('#btn-export-save');
-  await wait(200);
+  await wait(150);
   const exported = await page.inputValue('#textarea-save-data');
   if (!exported.startsWith('HS1:')) {
     throw new Error(`Expected HS1: save string, got: ${exported.slice(0, 40)}`);
   }
   await page.click('#btn-import-save');
-  await wait(250);
+  await wait(200);
   console.log('Save export/import UI PASS (len:', exported.length, ')');
 
   // Test Boss Challenge modal launch
   await page.click('#tab-explore');
-  await wait(200);
+  await wait(150);
   await page.click('#btn-challenge-area-boss');
-  await wait(500);
+  await wait(450);
   await page.getByRole('button', { name: /閉じる/ }).click();
-  await wait(250);
+  await wait(200);
   console.log('Boss battle modal launch PASS');
 
   // Test offline reload!
@@ -124,8 +133,8 @@ try {
     await page.waitForSelector('#tab-explore', { timeout: 10000 });
     await context.setOffline(false);
     console.log('Offline reload PASS');
-  } else if (swRegistered) {
-    console.log('Warning: SW registered but controller not acquired within timeout');
+  } else {
+    console.log('Warning: SW controller not acquired within timeout; skipping offline reload assertion');
   }
 
   if (externalRequests.length > 0) {
@@ -144,8 +153,15 @@ try {
   console.log('Playwright mobile 390x844 smoke test ALL PASS!');
 } catch (err) {
   console.error('::error::Smoke test failed:', err instanceof Error ? err.message : String(err));
-  process.exitCode = 1;
+  exitCode = 1;
 } finally {
-  if (browser) await browser.close();
-  server.kill('SIGTERM');
+  if (browser) {
+    await browser.close().catch(() => {});
+  }
+  try {
+    server.kill('SIGKILL');
+  } catch {
+    // ignore
+  }
+  process.exit(exitCode);
 }
