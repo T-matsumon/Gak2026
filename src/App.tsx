@@ -162,10 +162,15 @@ export function App({ offlineReady }: { offlineReady: boolean }) {
   useEffect(() => {
     if (activeBattle || offlineReport || state.arena?.inRest) return;
     const speedFactor = Math.max(1, computePlayerStats(stateRef.current).offlineSpeedMult);
-    const intervalMs = Math.max(1100, Math.round(2400 / speedFactor));
+    const intervalMs = Math.max(1800, Math.round(2800 / speedFactor));
     const timer = window.setInterval(() => {
       const next = cloneState(stateRef.current);
       const outcome = runSingleExploreEncounter(next, Date.now());
+      if (outcome.isRareEnemy && outcome.won) {
+        showToast(
+          `レア撃破！${outcome.enemyName}（高レア装備＆オーブ+${outcome.rerollOrbsGained}）`,
+        );
+      }
       if (outcome.droppedItem && (outcome.droppedItem.rarity === 'legendary' || outcome.droppedItem.rarity === 'mythic')) {
         soundEngine.playSe('drop_legendary');
       } else if (outcome.droppedItem && (outcome.droppedItem.rarity === 'rare' || outcome.droppedItem.rarity === 'epic')) {

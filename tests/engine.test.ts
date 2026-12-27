@@ -19,12 +19,12 @@ import {
   registerEnemySeen,
   registerRelicSeen,
 } from '../src/engine/compendium.ts';
-import { BOSSES, BOSS_MAP, ENEMIES } from '../src/engine/data/areas.ts';
+import { BOSSES, BOSS_MAP, ENEMIES, ENEMY_MAP, enemyTemplateToBattleInput } from '../src/engine/data/areas.ts';
 import { COMPANIONS } from '../src/engine/data/companions.ts';
 import { COPY_ABILITIES } from '../src/engine/data/copyAbilities.ts';
 import { getRerollCost } from '../src/engine/data/items.ts';
 import { RELICS } from '../src/engine/data/relics.ts';
-import { resolveOfflineProgress } from '../src/engine/offline.ts';
+import { resolveOfflineProgress, runSingleExploreEncounter } from '../src/engine/offline.ts';
 import { createRng } from '../src/engine/rng.ts';
 import { createInitialState, exportSaveString, importSaveString } from '../src/engine/save.ts';
 import { computePlayerStats, getOfflineCapMs } from '../src/engine/stats.ts';
@@ -229,4 +229,146 @@ test('12h offline simulation finishes fast and grants meaningful progression', (
   assert.ok(report.wins > 100);
   assert.ok(report.expGained > 0);
   assert.ok(report.levelsGained >= 1);
+});
+
+test('Scarfy transforms below 30% HP and self-destructs next turn', () => {
+  const state = createInitialState(33);
+  state.level = 1;
+  state.equipped.weapon = null;
+  const scarfy = enemyTemplateToBattleInput(ENEMY_MAP.scarfy, {
+    hp: 150,
+    atk: 45,
+    def: 2,
+    spd: 28,
+  });
+  // Ensure player hits into <=30% range without one-shotting
+  let foundTransform = false;
+  let foundExplode = false;
+  for (let seed = 1; seed <= 40; seed++) {
+    const res = simulateBattle(state, scarfy, createRng(seed), { recordEvents: true });
+    if (res.events.some((e) => e.kind === 'transform' && e.enemyVariant === 'enraged')) {
+      foundTransform = true;
+    }
+    if (res.events.some((e) => e.kind === 'self_destruct') && res.diagnostics.scarfyExploded) {
+      foundExplode = true;
+      break;
+    }
+  }
+  assert.equal(foundTransform, true, 'Expected Scarfy to transform below 30% HP');
+  assert.equal(foundExplode, true, 'Expected Scarfy to execute self_destruct');
+});
+
+test('Gordo always takes fixed 1 damage per hit and guarantees high-rarity gear + reroll orb', () => {
+  const state = createInitialState(77);
+  state.level = 50;
+  state.prestigeUpgrades.star_power = 20;
+  state.currentArea = 4;
+  state.highestAreaCleared = 4;
+  state.rerollOrbs = 0;
+
+  const outcome = runSingleExploreEncounter(state, 1_700_000_123_456, { forceEnemyId: 'gordo' });
+  assert.equal(outcome.isRareEnemy, true);
+  assert.equal(outcome.won, true);
+  assert.equal(outcome.rerollOrbsGained, 1);
+  assert.ok(outcome.droppedItem !== null);
+  assert.ok(
+    ['epic', 'legendary', 'mythic'].includes(outcome.droppedItem.rarity),
+    `Expected Epic+ in Area 4, got ${outcome.droppedItem.rarity}`,
+  );
+  const dmgEvents = outcome.battleResult.events.filter((e) => e.isPlayerSide && typeof e.damage === 'number');
+  assert.ok(dmgEvents.length >= 3);
+  assert.ok(dmgEvents.every((e) => e.damage === 1 && e.isFixedOne === true));
+});
+
+test('Boss gimmicks: Whispy Fire weakness, Kracko summon, Dedede buff strip, Meta Knight courtesy/dodge, Marx/Magolor Black Hole', () => {
+  // Whispy Woods: Fire weakness + multi-hit apples
+  const fireState = createInitialState(1);
+  fireState.level = 10;
+  fireState.abilities.fire = { unlocked: true, level: 5 };
+  fireState.equippedAbility = 'fire';
+  const whispyRes = simulateBattle(fireState, bossDefToEnemyInput(BOSS_MAP.whispy_woods), createRng(10));
+  assert.equal(whispyRes.diagnostics.weaknessUsed, true);
+  assert.ok(whispyRes.events.some((e) => e.kind === 'weakness'));
+  assert.ok(whispyRes.events.some((e) => e.text.includes('りんご落とし')));
+
+  // Kracko: Summons Waddle Doo
+  const kState = createInitialState(2);
+  kState.level = 10;
+  const krackoRes = simulateBattle(kState, bossDefToEnemyInput(BOSS_MAP.kracko), createRng(12));
+  assert.ok(krackoRes.events.some((e) => e.kind === 'summon' && e.summonName === 'ワドルドゥ'));
+
+  // Meta Knight: Opening courtesy ATK+25% + evasion dodge
+  const mkState = createInitialState(3);
+  mkState.level = 15;
+  mkState.abilities.sword = { unlocked: true, level: 5 };
+  let sawDodge = false;
+  let sawCourtesy = false;
+  for (let seed = 1; seed <= 10; seed++) {
+    const mkRes = simulateBattle(mkState, bossDefToEnemyInput(BOSS_MAP.meta_knight), createRng(seed));
+    if (mkRes.events.some((e) => e.kind === 'buff' && e.playerAtkBuffPct === 25)) sawCourtesy = true;
+    if (mkRes.events.some((e) => e.kind === 'dodge')) sawDodge = true;
+  }
+  assert.equal(sawCourtesy, true, 'Expected Meta Knight opening courtesy buff');
+  assert.equal(sawDodge, true, 'Expected Meta Knight to dodge some attacks');
+
+  // Dedede: buff_strip + Super Dedede Jump telegraph
+  const ddState = createInitialState(4);
+  ddState.level = 20;
+  const ddRes = simulateBattle(ddState, bossDefToEnemyInput(BOSS_MAP.king_dedede), createRng(21));
+  assert.ok(ddRes.events.some((e) => e.kind === 'buff_strip'));
+
+  // Marx & Magolor: Black Hole % damage
+  const mState = createInitialState(5);
+  mState.level = 55;
+  mState.prestigeUpgrades.star_vitality = 20;
+  const magRes = simulateBattle(mState, bossDefToEnemyInput(BOSS_MAP.magolor), createRng(31));
+  assert.ok(magRes.events.some((e) => e.kind === 'black_hole'), 'Expected Magolor black_hole');
+  assert.ok((magRes.diagnostics.blackHoleHits ?? 0) >= 1);
+  assert.ok(magRes.events.some((e) => e.kind === 'telegraph'));
+});
+
+test('All 11 bosses emit warning, nextEnemyIntent on every event, and Phase 2 below 50% HP', () => {
+  const state = createInitialState(55);
+  state.level = 95;
+  state.prestigeUpgrades.star_power = 20;
+  state.prestigeUpgrades.star_vitality = 20;
+  const pStats = computePlayerStats(state);
+
+  assert.equal(BOSSES.length, 11);
+  for (const boss of BOSSES) {
+    const enemy = bossDefToEnemyInput(boss);
+    // Ensure every boss survives several hits yet reliably crosses 50% HP within turn cap
+    enemy.hp = Math.max(500, pStats.atk * 10);
+    enemy.def = 0;
+    enemy.atk = Math.max(10, Math.round(pStats.maxHp * 0.04));
+    const res = simulateBattle(state, enemy, createRng(99), { recordEvents: true });
+    assert.ok(res.events.some((e) => e.kind === 'warning'), `${boss.id} missing warning event`);
+    assert.ok(
+      res.events.every((e) => Boolean(e.nextEnemyIntent && e.nextEnemyIntent.label)),
+      `${boss.id} has event missing nextEnemyIntent`,
+    );
+    assert.ok(res.events.some((e) => e.kind === 'phase2'), `${boss.id} missing phase2 event`);
+  }
+});
+
+test('Legacy save with missing newer fields hydrates cleanly via importSaveString', () => {
+  const base = createInitialState(123, 1_700_000_000_000);
+  const legacyRaw: Record<string, unknown> = {
+    level: 8,
+    lastSavedAt: 1_700_000_000_000,
+    equipped: { weapon: null, armor: null, accessory: null },
+    abilities: base.abilities,
+    companions: base.companions,
+    compendium: { enemies: ['waddle_dee'] },
+  };
+  const exported = exportSaveString(legacyRaw as unknown as ReturnType<typeof createInitialState>);
+  const imported = importSaveString(exported);
+  assert.equal(imported.ok, true);
+  assert.equal(imported.state?.level, 8);
+  assert.deepEqual(imported.state?.equipped.relics, [null, null]);
+  assert.deepEqual(imported.state?.inventory, []);
+  assert.deepEqual(imported.state?.achievements, []);
+  assert.deepEqual(imported.state?.compendium.enemies, ['waddle_dee']);
+  assert.deepEqual(imported.state?.compendium.bosses, []);
+  assert.ok(Array.isArray(imported.state?.lastExploreLog));
 });

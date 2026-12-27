@@ -179,6 +179,9 @@ export type ArenaState = {
   startedAt: number;
 };
 
+export type EnemyAiKind = 'normal' | 'scarfy' | 'gordo' | 'mini_boss';
+export type EnemyIdleAnim = 'float' | 'breathe' | 'hop';
+
 export type EnemyTemplate = {
   id: string;
   name: string;
@@ -192,6 +195,46 @@ export type EnemyTemplate = {
   spd: number;
   statusSkill?: StatusEffectId;
   statusChance?: number;
+  isMiniBoss?: boolean;
+  isRare?: boolean;
+  idleAnim?: EnemyIdleAnim;
+  aiKind?: EnemyAiKind;
+  fixedDamageTaken?: number;
+  enrageThreshold?: number;
+  chargeMoveName?: string;
+  description?: string;
+};
+
+export type BossPattern =
+  | 'whispy'
+  | 'kracko'
+  | 'dyna'
+  | 'dedede'
+  | 'meta_knight'
+  | 'marx'
+  | 'magolor'
+  | 'masked_dedede'
+  | 'galacta_knight'
+  | 'marx_soul'
+  | 'morpho_knight';
+
+export type EnemyIntentKind =
+  | 'attack'
+  | 'charge'
+  | 'ultimate'
+  | 'summon'
+  | 'buff_strip'
+  | 'black_hole'
+  | 'self_destruct'
+  | 'courtesy'
+  | 'evade_stance';
+
+export type EnemyIntent = {
+  kind: EnemyIntentKind;
+  icon: string;
+  label: string;
+  detail: string;
+  danger?: 'normal' | 'warn' | 'critical';
 };
 
 export type BossGimmick = {
@@ -206,6 +249,11 @@ export type BossGimmick = {
   isTrueBoss?: boolean;
   signatureMove: string;
   hintTag: 'freeze' | 'burn' | 'shock' | 'stun' | 'curse' | 'armor_pen' | 'dps' | 'survivability' | 'barrier';
+  bossPattern?: BossPattern;
+  weaknessAbility?: CopyAbilityId;
+  evasion?: number;
+  chargeText?: string;
+  ultimateMove?: string;
 };
 
 export type BossDefinition = {
@@ -374,6 +422,16 @@ export type ComputedStats = {
 
 export type BattleEventKind =
   | 'start'
+  | 'warning'
+  | 'telegraph'
+  | 'transform'
+  | 'summon'
+  | 'buff'
+  | 'buff_strip'
+  | 'dodge'
+  | 'black_hole'
+  | 'self_destruct'
+  | 'weakness'
   | 'player_attack'
   | 'player_skill'
   | 'companion_support'
@@ -403,6 +461,16 @@ export type BattleEvent = {
   enemyHp: number;
   enemyMaxHp: number;
   status?: StatusEffectId;
+  nextEnemyIntent?: EnemyIntent;
+  enemyPhase2?: boolean;
+  enemyVariant?: 'normal' | 'enraged';
+  isWeakness?: boolean;
+  isDodged?: boolean;
+  isFixedOne?: boolean;
+  summonName?: string;
+  summonHp?: number;
+  summonMaxHp?: number;
+  playerAtkBuffPct?: number;
 };
 
 export type BattleDiagnostics = {
@@ -418,14 +486,26 @@ export type BattleDiagnostics = {
   timedOut: boolean;
   revivedUsed: boolean;
   hints: string[];
+  blackHoleHits?: number;
+  dodgedHits?: number;
+  buffStrippedCount?: number;
+  summonDamageTaken?: number;
+  scarfyExploded?: boolean;
+  weaknessUsed?: boolean;
+  weaknessAbility?: CopyAbilityId;
 };
 
 export type BattleResult = {
   won: boolean;
   bossId: BossId | null;
+  enemyId: string;
+  enemyTitle?: string;
   enemyName: string;
   enemySpriteKey: string;
   isTrueBoss: boolean;
+  isRareEnemy?: boolean;
+  isMiniBoss?: boolean;
+  idleAnim?: EnemyIdleAnim;
   turns: number;
   remainingPlayerHp: number;
   playerMaxHp: number;

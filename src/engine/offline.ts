@@ -1,3 +1,4 @@
+import { simulateBattle } from './battle.ts';
 import {
   checkAchievements,
   checkAndUnlockHalberd,
@@ -5,7 +6,7 @@ import {
   registerEnemySeen,
   registerRelicSeen,
 } from './compendium.ts';
-import { AREA_MAP, ENEMY_MAP, getInfiniteEnemy } from './data/areas.ts';
+import { AREA_MAP, ENEMY_MAP, enemyTemplateToBattleInput, getInfiniteEnemy } from './data/areas.ts';
 import { COPY_ABILITY_MAP } from './data/copyAbilities.ts';
 import { RELIC_PARTS } from './data/relics.ts';
 import { generateEquipment, getSellValue, shouldAutoSell } from './loot.ts';
@@ -13,10 +14,13 @@ import { createRng } from './rng.ts';
 import { computePlayerStats, getRequiredExp } from './stats.ts';
 import { computeElapsedOfflineMs } from './time.ts';
 import type {
+  BattleResult,
   CopyAbilityId,
+  EnemyIdleAnim,
   EquipmentItem,
   GameState,
   OfflineReport,
+  Rarity,
   RelicId,
   RelicPartId,
 } from './types.ts';
@@ -395,12 +399,17 @@ export function resolveOfflineProgress(
 }
 
 export type RealtimeExploreOutcome = {
+  enemyId: string;
   enemyName: string;
   enemySpriteKey: string;
+  isRareEnemy: boolean;
+  isMiniBoss: boolean;
+  idleAnim: EnemyIdleAnim;
   won: boolean;
   exp: number;
   stars: number;
   shards: number;
+  rerollOrbsGained: number;
   droppedItem: EquipmentItem | null;
   autoSold: boolean;
   relicFound: RelicId | null;
@@ -408,83 +417,161 @@ export type RealtimeExploreOutcome = {
   abilityFound: CopyAbilityId | null;
   levelsGained: number;
   halberdUnlocked: boolean;
+  battleResult: BattleResult;
 };
 
 export function runSingleExploreEncounter(
   state: GameState,
   now: number = Date.now(),
+  options?: { forceEnemyId?: string },
 ): RealtimeExploreOutcome {
   const rng = createRng((state.seed ^ (now >>> 0) ^ (state.stats.totalBattles + 17)) >>> 0);
   const stats = computePlayerStats(state);
   const isInfinite = state.currentArea === 'infinite';
 
+  let enemyId = '';
   let enemyName = '';
   let enemySpriteKey = '';
+  let isRareEnemy = false;
+  let isMiniBoss = false;
+  let idleAnim: EnemyIdleAnim = 'breathe';
   let exp = 0;
   let stars = 0;
   let shards = 0;
   let itemLevel = 1;
+  let areaNumForRarity = 7;
   let pool: { relics: RelicId[]; parts: RelicPartId[]; abilities: CopyAbilityId[] };
-  let enemyHp = 100;
-  let enemyAtk = 10;
-  let enemyDef = 5;
-  let enemySpd = 10;
+  let enemyInput: ReturnType<typeof enemyTemplateToBattleInput>;
+
+  const forceRareGordo =
+    options?.forceEnemyId === 'gordo' || (!options?.forceEnemyId && rng.chance(0.08));
 
   if (isInfinite) {
     const e = getInfiniteEnemy(state.infiniteFloor, rng.rangeInt(0, 2));
-    enemyName = e.name;
-    enemySpriteKey = e.spriteKey;
-    enemyHp = e.hp;
-    enemyAtk = e.atk;
-    enemyDef = e.def;
-    enemySpd = e.spd;
-    exp = Math.round(e.exp * stats.expMult);
-    stars = Math.round(e.stars * stats.starMult);
-    shards = Math.round(e.shards * (0.9 + stats.dropRate * 0.15));
-    itemLevel = e.itemLevel;
+    const gordoTpl = ENEMY_MAP.gordo;
+    if (forceRareGordo && gordoTpl) {
+      registerEnemySeen(state, gordoTpl.id);
+      enemyId = gordoTpl.id;
+      enemyName = `レア！${gordoTpl.name}・幻影 (B${state.infiniteFloor}F)`;
+      enemySpriteKey = gordoTpl.spriteKey;
+      isRareEnemy = true;
+      isMiniBoss = false;
+      idleAnim = gordoTpl.idleAnim ?? 'float';
+      exp = Math.round(e.exp * 2.2 * stats.expMult);
+      stars = Math.round(e.stars * 2.5 * stats.starMult);
+      shards = Math.round(e.shards * 3 * (0.9 + stats.dropRate * 0.15));
+      itemLevel = e.itemLevel;
+      enemyInput = enemyTemplateToBattleInput(gordoTpl, {
+        hp: 5 + (state.infiniteFloor % 3),
+        atk: Math.max(1, Math.round(e.atk * 0.85)),
+        def: e.def,
+        spd: e.spd,
+        displayName: enemyName,
+      });
+    } else {
+      const baseTpl = ENEMY_MAP[e.enemyId];
+      if (baseTpl) registerEnemySeen(state, baseTpl.id);
+      enemyId = e.enemyId;
+      enemyName = e.name;
+      enemySpriteKey = e.spriteKey;
+      isRareEnemy = Boolean(e.isRare);
+      isMiniBoss = Boolean(e.isMiniBoss);
+      idleAnim = e.idleAnim ?? 'breathe';
+      exp = Math.round(e.exp * stats.expMult);
+      stars = Math.round(e.stars * stats.starMult);
+      shards = Math.round(e.shards * (0.9 + stats.dropRate * 0.15));
+      itemLevel = e.itemLevel;
+      enemyInput = {
+        bossId: null,
+        enemyId: e.enemyId,
+        name: e.name,
+        spriteKey: e.spriteKey,
+        hp: Math.max(1, Math.round(e.hp)),
+        atk: Math.max(1, Math.round(e.atk)),
+        def: Math.max(0, Math.round(e.def)),
+        spd: Math.max(1, Math.round(e.spd)),
+        critRate: e.isMiniBoss ? 0.12 : 0.06,
+        statusSkill: e.statusSkill,
+        statusChance: e.statusChance,
+        isMiniBoss: e.isMiniBoss,
+        isRareEnemy: e.isRare,
+        idleAnim: e.idleAnim,
+        aiKind: e.aiKind,
+        fixedDamageTaken: e.fixedDamageTaken,
+        enrageThreshold: e.enrageThreshold,
+        chargeMoveName: e.chargeMoveName,
+      };
+    }
+    areaNumForRarity = 7;
     pool = {
       relics: ['maxim_tomato', 'warp_star', 'invincible_candy', 'energy_drink', 'star_rod', 'galaxia', 'dedede_hammer', 'master_crown'],
       parts: ['dragoon_a', 'dragoon_b', 'dragoon_c', 'hydra_a', 'hydra_b', 'hydra_c'],
       abilities: [],
     };
   } else {
-    const area = AREA_MAP[state.currentArea as 1 | 2 | 3 | 4 | 5 | 6 | 7];
-    const eid = rng.pick(area.enemyIds);
-    const tpl = ENEMY_MAP[eid];
-    registerEnemySeen(state, eid);
-    enemyName = tpl.name;
+    const areaNum = state.currentArea as 1 | 2 | 3 | 4 | 5 | 6 | 7;
+    const area = AREA_MAP[areaNum];
+    areaNumForRarity = areaNum;
+    const normalCandidates = area.enemyIds.filter((id) => id !== 'gordo');
+    const chosenId = options?.forceEnemyId
+      ? options.forceEnemyId
+      : forceRareGordo
+        ? 'gordo'
+        : rng.pick(normalCandidates.length > 0 ? normalCandidates : area.enemyIds);
+    const tpl = ENEMY_MAP[chosenId] ?? ENEMY_MAP[area.enemyIds[0]];
+    registerEnemySeen(state, tpl.id);
+    const isGordo = tpl.id === 'gordo';
+    enemyId = tpl.id;
+    enemyName = isGordo ? `レア！${tpl.name}` : tpl.name;
     enemySpriteKey = tpl.spriteKey;
-    enemyHp = area.baseHp * tpl.hpMult;
-    enemyAtk = area.baseAtk * tpl.atkMult;
-    enemyDef = area.baseDef * tpl.defMult;
-    enemySpd = tpl.spd;
-    exp = Math.round(area.baseExp * stats.expMult);
-    stars = Math.round(area.baseStars * stats.starMult);
-    shards = Math.round(area.baseShards * (0.9 + stats.dropRate * 0.15));
+    isRareEnemy = Boolean(tpl.isRare || isGordo);
+    isMiniBoss = Boolean(tpl.isMiniBoss);
+    idleAnim = tpl.idleAnim ?? 'breathe';
+    exp = Math.round(area.baseExp * (isGordo ? 2.2 : 1) * stats.expMult);
+    stars = Math.round(area.baseStars * (isGordo ? 2.5 : 1) * stats.starMult);
+    shards = Math.round(area.baseShards * (isGordo ? 3 : 1) * (0.9 + stats.dropRate * 0.15));
     itemLevel = area.itemLevel;
     pool = area.dropPool;
+    enemyInput = enemyTemplateToBattleInput(tpl, {
+      hp: isGordo ? 5 + rng.rangeInt(0, 2) : area.baseHp * tpl.hpMult,
+      atk: area.baseAtk * tpl.atkMult,
+      def: area.baseDef * tpl.defMult,
+      spd: Math.round((area.baseSpd + tpl.spd) * 0.5),
+      displayName: enemyName,
+    });
   }
 
-  const est = estimateWinRateAndDuration(state, enemyHp, enemyAtk, enemyDef, enemySpd);
-  const won = rng.chance(est.winRate);
+  const battleResult = simulateBattle(state, enemyInput, rng, { recordEvents: true });
+  const won = battleResult.won;
   state.stats.totalBattles += 1;
 
   if (!won) {
+    const loseExp = Math.round(exp * 0.25);
+    const loseStars = Math.round(stars * 0.2);
+    state.stars += loseStars;
+    const levelsGained = applyExpAndLevelUp(state, loseExp);
     state.seed = rng.getState();
+    state.lastSavedAt = now;
     return {
+      enemyId,
       enemyName,
       enemySpriteKey,
+      isRareEnemy,
+      isMiniBoss,
+      idleAnim,
       won: false,
-      exp: Math.round(exp * 0.25),
-      stars: Math.round(stars * 0.2),
+      exp: loseExp,
+      stars: loseStars,
       shards: 0,
+      rerollOrbsGained: 0,
       droppedItem: null,
       autoSold: false,
       relicFound: null,
       partFound: null,
       abilityFound: null,
-      levelsGained: applyExpAndLevelUp(state, Math.round(exp * 0.25)),
+      levelsGained,
       halberdUnlocked: false,
+      battleResult,
     };
   }
 
@@ -493,8 +580,13 @@ export function runSingleExploreEncounter(
   state.upgradeShards += shards;
   const levelsGained = applyExpAndLevelUp(state, exp);
 
-  if (rng.chance(0.01 * stats.dropRate)) {
+  let rerollOrbsGained = 0;
+  if (isRareEnemy) {
     state.rerollOrbs += 1;
+    rerollOrbsGained += 1;
+  } else if (rng.chance(0.01 * stats.dropRate)) {
+    state.rerollOrbs += 1;
+    rerollOrbsGained += 1;
   }
 
   const drops = grantDropsFromPool(
@@ -504,9 +596,22 @@ export function runSingleExploreEncounter(
     stats.dropRate,
     pool,
     stats.extraDropSlots,
-    0.55,
+    isRareEnemy ? 1.0 : 0.55,
     now,
   );
+
+  // Guaranteed high-rarity gear drop on rare Gordo defeat!
+  if (isRareEnemy) {
+    const minRarity: Rarity =
+      areaNumForRarity >= 6 ? 'legendary' : areaNumForRarity >= 4 ? 'epic' : 'rare';
+    state.itemSeq += 1;
+    const rareItem = generateEquipment(rng, state.itemSeq, itemLevel + 2, stats.dropRate * 1.4, {
+      minRarity,
+      isBoss: true,
+      now,
+    });
+    drops.items.unshift(rareItem);
+  }
 
   let droppedItem: EquipmentItem | null = null;
   let autoSold = false;
@@ -514,14 +619,23 @@ export function runSingleExploreEncounter(
     const first = drops.items[0];
     state.stats.totalDrops += drops.items.length;
     for (const item of drops.items) {
-      if (shouldAutoSell(item, state.settings.autoSellBelow) || state.inventory.length >= 80) {
+      if (
+        (!isRareEnemy || item !== first) &&
+        (shouldAutoSell(item, state.settings.autoSellBelow) || state.inventory.length >= 80)
+      ) {
         const sv = getSellValue(item);
         state.stars += sv.stars;
         state.upgradeShards += sv.shards;
         state.stats.totalSold += 1;
         if (item === first) autoSold = true;
-      } else {
+      } else if (state.inventory.length < 80) {
         state.inventory.push(item);
+      } else {
+        const sv = getSellValue(item);
+        state.stars += sv.stars;
+        state.upgradeShards += sv.shards;
+        state.stats.totalSold += 1;
+        if (item === first) autoSold = true;
       }
     }
     droppedItem = first;
@@ -533,12 +647,17 @@ export function runSingleExploreEncounter(
   state.lastSavedAt = now;
 
   return {
+    enemyId,
     enemyName,
     enemySpriteKey,
+    isRareEnemy,
+    isMiniBoss,
+    idleAnim,
     won: true,
     exp,
     stars,
     shards,
+    rerollOrbsGained,
     droppedItem,
     autoSold,
     relicFound: drops.relics[0] ?? null,
@@ -546,5 +665,6 @@ export function runSingleExploreEncounter(
     abilityFound: drops.abilities[0] ?? null,
     levelsGained,
     halberdUnlocked,
+    battleResult,
   };
 }

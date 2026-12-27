@@ -2,7 +2,9 @@
 
 「星のハクスラ」は、PNG画像を未配置のままでもカスタムSVGで美しく動作します。  
 後から好きなイラストに差し替えたい場合は、以下のファイル名で `public/assets/` フォルダに透過PNGを置いてビルド（またはデプロイ）してください。  
-存在しないファイル名は自動的にカスタムSVGへフォールバック表示されます。
+存在しないファイル名は自動的にカスタムSVG（敵・ボスは高密度ドット絵風SVG）へフォールバック表示されます。
+
+> 敵・ボスは `public/assets/enemies/{enemyId}.png`（スカーフィ凶暴化時は `scarfy_enraged.png`）を最優先で探索します。詳細は [`public/assets/enemies/README.md`](./enemies/README.md) を参照してください。
 
 ## プレイヤー・お供
 - `hero.png` — 主人公

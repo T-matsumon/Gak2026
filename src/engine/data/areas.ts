@@ -10,33 +10,34 @@ import type {
 
 export const ENEMIES: readonly EnemyTemplate[] = [
   // Area 1: Green Greens
-  { id: 'waddle_dee', name: 'ワドルディ', areaId: 1, spriteKey: 'waddle_dee', color: '#fb923c', accentColor: '#fef3c7', hpMult: 0.9, atkMult: 0.85, defMult: 0.8, spd: 8 },
-  { id: 'bronto_burt', name: 'ブロントバート', areaId: 1, spriteKey: 'bronto_burt', color: '#f472b6', accentColor: '#fdf2f8', hpMult: 0.85, atkMult: 1.0, defMult: 0.75, spd: 12 },
-  { id: 'poppy_bros_jr', name: 'ポピーブロスJr.', areaId: 1, spriteKey: 'poppy_bros_jr', color: '#60a5fa', accentColor: '#fde047', hpMult: 1.15, atkMult: 1.12, defMult: 0.95, spd: 10 },
+  { id: 'waddle_dee', name: 'ワドルディ', areaId: 1, spriteKey: 'waddle_dee', color: '#fb923c', accentColor: '#fef3c7', hpMult: 0.9, atkMult: 0.85, defMult: 0.8, spd: 8, idleAnim: 'breathe', aiKind: 'normal' },
+  { id: 'bronto_burt', name: 'ブロントバート', areaId: 1, spriteKey: 'bronto_burt', color: '#f472b6', accentColor: '#fdf2f8', hpMult: 0.85, atkMult: 1.0, defMult: 0.75, spd: 12, idleAnim: 'float', aiKind: 'normal' },
+  { id: 'poppy_bros_jr', name: 'ポピーブロスJr.', areaId: 1, spriteKey: 'poppy_bros_jr', color: '#60a5fa', accentColor: '#fde047', hpMult: 1.15, atkMult: 1.12, defMult: 0.95, spd: 10, idleAnim: 'breathe', aiKind: 'normal', statusSkill: 'stun', statusChance: 0.1 },
   // Area 2: Cloud Garden
-  { id: 'waddle_doo', name: 'ワドルドゥ', areaId: 2, spriteKey: 'waddle_doo', color: '#fb923c', accentColor: '#fde047', hpMult: 0.95, atkMult: 1.1, defMult: 0.85, spd: 11, statusSkill: 'shock', statusChance: 0.14 },
-  { id: 'flamer', name: 'フレイマー', areaId: 2, spriteKey: 'flamer', color: '#ef4444', accentColor: '#fef08a', hpMult: 1.05, atkMult: 1.15, defMult: 1.0, spd: 12, statusSkill: 'burn', statusChance: 0.16 },
-  { id: 'scarfy', name: 'スカーフィ', areaId: 2, spriteKey: 'scarfy', color: '#fbbf24', accentColor: '#dc2626', hpMult: 1.1, atkMult: 1.25, defMult: 0.9, spd: 13 },
+  { id: 'waddle_doo', name: 'ワドルドゥ', areaId: 2, spriteKey: 'waddle_doo', color: '#fb923c', accentColor: '#fde047', hpMult: 0.95, atkMult: 1.1, defMult: 0.85, spd: 11, statusSkill: 'shock', statusChance: 0.14, idleAnim: 'float', aiKind: 'normal' },
+  { id: 'flamer', name: 'フレイマー', areaId: 2, spriteKey: 'flamer', color: '#ef4444', accentColor: '#fef08a', hpMult: 1.05, atkMult: 1.15, defMult: 1.0, spd: 12, statusSkill: 'burn', statusChance: 0.16, idleAnim: 'float', aiKind: 'normal' },
+  { id: 'scarfy', name: 'スカーフィ', areaId: 2, spriteKey: 'scarfy', color: '#fbbf24', accentColor: '#dc2626', hpMult: 1.12, atkMult: 1.2, defMult: 0.9, spd: 13, idleAnim: 'float', aiKind: 'scarfy', enrageThreshold: 0.3, chargeMoveName: '凶暴自爆', description: 'HP30%以下で顔が凶暴化し、次ターンに大ダメージ自爆を仕掛ける！' },
   // Area 3: Candy Mountains
-  { id: 'chilly', name: 'チリー', areaId: 3, spriteKey: 'chilly', color: '#bae6fd', accentColor: '#38bdf8', hpMult: 1.0, atkMult: 1.08, defMult: 1.05, spd: 11, statusSkill: 'freeze', statusChance: 0.18 },
-  { id: 'sir_kibble', name: 'サーキブル', areaId: 3, spriteKey: 'sir_kibble', color: '#eab308', accentColor: '#e2e8f0', hpMult: 1.05, atkMult: 1.18, defMult: 1.15, spd: 14 },
-  { id: 'bonkers', name: 'ボンカース', areaId: 3, spriteKey: 'bonkers', color: '#a855f7', accentColor: '#fdba74', hpMult: 1.35, atkMult: 1.22, defMult: 1.1, spd: 10, statusSkill: 'stun', statusChance: 0.12 },
+  { id: 'chilly', name: 'チリー', areaId: 3, spriteKey: 'chilly', color: '#bae6fd', accentColor: '#38bdf8', hpMult: 1.0, atkMult: 1.08, defMult: 1.05, spd: 11, statusSkill: 'freeze', statusChance: 0.18, idleAnim: 'breathe', aiKind: 'normal' },
+  { id: 'sir_kibble', name: 'サーキブル', areaId: 3, spriteKey: 'sir_kibble', color: '#eab308', accentColor: '#e2e8f0', hpMult: 1.05, atkMult: 1.18, defMult: 1.15, spd: 14, idleAnim: 'breathe', aiKind: 'normal' },
+  { id: 'bonkers', name: 'ボンカース', areaId: 3, spriteKey: 'bonkers', color: '#a855f7', accentColor: '#fdba74', hpMult: 1.42, atkMult: 1.24, defMult: 1.12, spd: 10, statusSkill: 'stun', statusChance: 0.16, isMiniBoss: true, idleAnim: 'breathe', aiKind: 'mini_boss', chargeMoveName: 'ハンマー大振り' },
   // Area 4: Castle Dedede
-  { id: 'gordo', name: 'ゴルドー', areaId: 4, spriteKey: 'gordo', color: '#334155', accentColor: '#f8fafc', hpMult: 1.2, atkMult: 1.12, defMult: 1.4, spd: 9 },
-  { id: 'burning_leo', name: 'バーニンレオ', areaId: 4, spriteKey: 'burning_leo', color: '#ea580c', accentColor: '#fde047', hpMult: 1.0, atkMult: 1.28, defMult: 0.95, spd: 15, statusSkill: 'burn', statusChance: 0.2 },
-  { id: 'mr_frosty', name: 'Mr.フロスティ', areaId: 4, spriteKey: 'mr_frosty', color: '#38bdf8', accentColor: '#e0f2fe', hpMult: 1.38, atkMult: 1.2, defMult: 1.15, spd: 11, statusSkill: 'freeze', statusChance: 0.2 },
+  { id: 'gordo', name: 'ゴルドー', areaId: 4, spriteKey: 'gordo', color: '#334155', accentColor: '#f8fafc', hpMult: 0.1, atkMult: 0.95, defMult: 1.4, spd: 9, isRare: true, idleAnim: 'float', aiKind: 'gordo', fixedDamageTaken: 1, description: 'レア出現！あらゆる被ダメージを1に固定するが、倒すと高レア装備＆素材確定！' },
+  { id: 'blade_knight', name: 'ブレイドナイト', areaId: 4, spriteKey: 'blade_knight', color: '#22c55e', accentColor: '#fde047', hpMult: 1.32, atkMult: 1.26, defMult: 1.14, spd: 16, isMiniBoss: true, idleAnim: 'breathe', aiKind: 'mini_boss', chargeMoveName: 'ブレイド連斬' },
+  { id: 'burning_leo', name: 'バーニンレオ', areaId: 4, spriteKey: 'burning_leo', color: '#ea580c', accentColor: '#fde047', hpMult: 1.0, atkMult: 1.28, defMult: 0.95, spd: 15, statusSkill: 'burn', statusChance: 0.2, idleAnim: 'breathe', aiKind: 'normal' },
+  { id: 'mr_frosty', name: 'Mr.フロスティ', areaId: 4, spriteKey: 'mr_frosty', color: '#38bdf8', accentColor: '#e0f2fe', hpMult: 1.44, atkMult: 1.22, defMult: 1.15, spd: 11, statusSkill: 'freeze', statusChance: 0.22, isMiniBoss: true, idleAnim: 'breathe', aiKind: 'mini_boss', chargeMoveName: 'こちこちアイスタックル' },
   // Area 5: Halberd Deck
-  { id: 'heavy_knight', name: 'ヘビーナイト', areaId: 5, spriteKey: 'heavy_knight', color: '#475569', accentColor: '#facc15', hpMult: 1.25, atkMult: 1.15, defMult: 1.3, spd: 12 },
-  { id: 'axe_knight', name: 'アックスナイト', areaId: 5, spriteKey: 'axe_knight', color: '#dc2626', accentColor: '#94a3b8', hpMult: 1.05, atkMult: 1.32, defMult: 1.05, spd: 15 },
-  { id: 'mace_knight', name: 'メイスナイト', areaId: 5, spriteKey: 'mace_knight', color: '#2563eb', accentColor: '#cbd5e1', hpMult: 1.18, atkMult: 1.2, defMult: 1.2, spd: 14, statusSkill: 'stun', statusChance: 0.16 },
+  { id: 'heavy_knight', name: 'ヘビーナイト', areaId: 5, spriteKey: 'heavy_knight', color: '#475569', accentColor: '#facc15', hpMult: 1.25, atkMult: 1.15, defMult: 1.3, spd: 12, idleAnim: 'breathe', aiKind: 'normal' },
+  { id: 'axe_knight', name: 'アックスナイト', areaId: 5, spriteKey: 'axe_knight', color: '#dc2626', accentColor: '#94a3b8', hpMult: 1.05, atkMult: 1.32, defMult: 1.05, spd: 15, idleAnim: 'breathe', aiKind: 'normal' },
+  { id: 'mace_knight', name: 'メイスナイト', areaId: 5, spriteKey: 'mace_knight', color: '#2563eb', accentColor: '#cbd5e1', hpMult: 1.18, atkMult: 1.2, defMult: 1.2, spd: 14, statusSkill: 'stun', statusChance: 0.16, idleAnim: 'breathe', aiKind: 'normal' },
   // Area 6: Edge of Galaxy
-  { id: 'plasma_wisp', name: 'プラズマウィスプ', areaId: 6, spriteKey: 'plasma_wisp', color: '#34d399', accentColor: '#a7f3d0', hpMult: 1.0, atkMult: 1.35, defMult: 0.95, spd: 18, statusSkill: 'shock', statusChance: 0.24 },
-  { id: 'tac', name: 'タック', areaId: 6, spriteKey: 'tac', color: '#1e293b', accentColor: '#fbbf24', hpMult: 1.08, atkMult: 1.22, defMult: 1.0, spd: 20 },
-  { id: 'galacta_doodle', name: '星界の兵士', areaId: 6, spriteKey: 'galacta_doodle', color: '#a855f7', accentColor: '#f9a8d4', hpMult: 1.3, atkMult: 1.28, defMult: 1.18, spd: 16, statusSkill: 'curse', statusChance: 0.2 },
+  { id: 'plasma_wisp', name: 'プラズマウィスプ', areaId: 6, spriteKey: 'plasma_wisp', color: '#34d399', accentColor: '#a7f3d0', hpMult: 1.0, atkMult: 1.35, defMult: 0.95, spd: 18, statusSkill: 'shock', statusChance: 0.24, idleAnim: 'float', aiKind: 'normal' },
+  { id: 'tac', name: 'タック', areaId: 6, spriteKey: 'tac', color: '#1e293b', accentColor: '#fbbf24', hpMult: 1.08, atkMult: 1.22, defMult: 1.0, spd: 20, idleAnim: 'breathe', aiKind: 'normal' },
+  { id: 'galacta_doodle', name: '星界の兵士', areaId: 6, spriteKey: 'galacta_doodle', color: '#a855f7', accentColor: '#f9a8d4', hpMult: 1.3, atkMult: 1.28, defMult: 1.18, spd: 16, statusSkill: 'curse', statusChance: 0.2, idleAnim: 'float', aiKind: 'normal' },
   // Area 7: Another Dimension (Lor)
-  { id: 'doomer_jr', name: 'スフィアローパー', areaId: 7, spriteKey: 'doomer_jr', color: '#6366f1', accentColor: '#facc15', hpMult: 1.18, atkMult: 1.3, defMult: 1.15, spd: 18, statusSkill: 'freeze', statusChance: 0.22 },
-  { id: 'halcandra_dee', name: 'ハルカンドルディ', areaId: 7, spriteKey: 'halcandra_dee', color: '#f59e0b', accentColor: '#fef3c7', hpMult: 1.1, atkMult: 1.28, defMult: 1.1, spd: 19, statusSkill: 'burn', statusChance: 0.22 },
-  { id: 'sphere_doomer', name: 'スフィアードゥーマー', areaId: 7, spriteKey: 'sphere_doomer', color: '#4c1d95', accentColor: '#38bdf8', hpMult: 1.36, atkMult: 1.34, defMult: 1.22, spd: 17, statusSkill: 'curse', statusChance: 0.24 },
+  { id: 'doomer_jr', name: 'スフィアローパー', areaId: 7, spriteKey: 'doomer_jr', color: '#6366f1', accentColor: '#facc15', hpMult: 1.18, atkMult: 1.3, defMult: 1.15, spd: 18, statusSkill: 'freeze', statusChance: 0.22, idleAnim: 'float', aiKind: 'normal' },
+  { id: 'halcandra_dee', name: 'ハルカンドルディ', areaId: 7, spriteKey: 'halcandra_dee', color: '#f59e0b', accentColor: '#fef3c7', hpMult: 1.1, atkMult: 1.28, defMult: 1.1, spd: 19, statusSkill: 'burn', statusChance: 0.22, idleAnim: 'breathe', aiKind: 'normal' },
+  { id: 'sphere_doomer', name: 'スフィアードゥーマー', areaId: 7, spriteKey: 'sphere_doomer', color: '#4c1d95', accentColor: '#38bdf8', hpMult: 1.36, atkMult: 1.34, defMult: 1.22, spd: 17, statusSkill: 'curse', statusChance: 0.24, idleAnim: 'float', aiKind: 'normal' },
 ];
 
 export const ENEMY_MAP: Record<string, EnemyTemplate> = Object.fromEntries(
@@ -127,7 +128,7 @@ export const AREAS: readonly AreaDefinition[] = [
     name: 'デデデ城',
     subtitle: '大王が待ち受ける黄金の城',
     bossId: 'king_dedede',
-    enemyIds: ['gordo', 'burning_leo', 'mr_frosty'],
+    enemyIds: ['blade_knight', 'burning_leo', 'mr_frosty', 'gordo'],
     baseHp: 1550,
     baseAtk: 150,
     baseDef: 52,
@@ -273,15 +274,22 @@ export const BOSSES: readonly BossDefinition[] = [
     recommendedPower: 420,
     gimmick: {
       primaryStatus: 'stun',
-      statusChance: 0.14,
+      statusChance: 0.16,
+      phase2Threshold: 0.5,
+      phase2AtkMult: 1.2,
+      phase2Name: '森の怒り・暴風形態',
       signatureMove: 'りんご落とし＆空気弾',
       hintTag: 'dps',
+      bossPattern: 'whispy',
+      weaknessAbility: 'fire',
+      chargeText: '大きく息を吸い込んだ！',
+      ultimateMove: '巨大空気弾',
     },
     uniqueRelicDrops: ['maxim_tomato', 'energy_drink'],
     partDrops: [],
     spriteKey: 'boss_whispy_woods',
     accentColor: '#22c55e',
-    description: 'グリーングリーンズにそびえ立つ大樹。落ちてくるリンゴに注意！',
+    description: 'グリーングリーンズにそびえ立つ大樹。炎（ファイア）に弱いが、りんご多段＆空気弾に注意！',
   },
   {
     id: 'kracko',
@@ -301,14 +309,20 @@ export const BOSSES: readonly BossDefinition[] = [
     gimmick: {
       primaryStatus: 'shock',
       statusChance: 0.28,
+      phase2Threshold: 0.5,
+      phase2AtkMult: 1.22,
+      phase2Name: '豪雷嵐モード',
       signatureMove: 'サンダーボルト乱射',
       hintTag: 'shock',
+      bossPattern: 'kracko',
+      chargeText: '雷雲が激しく帯電している！',
+      ultimateMove: 'サンダーボルト乱射',
     },
     uniqueRelicDrops: ['warp_star'],
     partDrops: [],
     spriteKey: 'boss_kracko',
     accentColor: '#38bdf8',
-    description: '雲の庭園を支配する雷の目玉。感電で行動を遅らせてくる。',
+    description: 'ワドルドゥを召喚し、雷撃で感電を狙う空の支配者。',
   },
   {
     id: 'dyna_blade',
@@ -329,14 +343,20 @@ export const BOSSES: readonly BossDefinition[] = [
       primaryStatus: 'burn',
       statusChance: 0.26,
       armorPen: 0.14,
+      phase2Threshold: 0.5,
+      phase2AtkMult: 1.24,
+      phase2Name: '紅蓮の鋼翼モード',
       signatureMove: '炎翼急降下アタック',
       hintTag: 'burn',
+      bossPattern: 'dyna',
+      chargeText: '高く舞い上がり炎を纏った！',
+      ultimateMove: '炎翼急降下アタック',
     },
     uniqueRelicDrops: ['invincible_candy'],
     partDrops: ['dragoon_a'],
     spriteKey: 'boss_dyna_blade',
     accentColor: '#f59e0b',
-    description: 'キャンディ山脈の空を駆ける伝説の巨鳥。炎上と鋭い爪撃が危険。',
+    description: 'キャンディ山脈の空を駆ける伝説の巨鳥。炎上と鋭い急降下が危険。',
   },
   {
     id: 'king_dedede',
@@ -357,17 +377,20 @@ export const BOSSES: readonly BossDefinition[] = [
       primaryStatus: 'stun',
       statusChance: 0.28,
       armorPen: 0.22,
-      phase2Threshold: 0.45,
+      phase2Threshold: 0.5,
       phase2AtkMult: 1.25,
       phase2Name: '大王本気モード',
       signatureMove: 'スーパーデデデジャンプ',
       hintTag: 'armor_pen',
+      bossPattern: 'dedede',
+      chargeText: '大王が大きく跳躍の溜めに入った！',
+      ultimateMove: 'スーパーデデデジャンプ',
     },
     uniqueRelicDrops: ['dedede_hammer'],
     partDrops: ['dragoon_a', 'hydra_a'],
     spriteKey: 'boss_king_dedede',
     accentColor: '#ef4444',
-    description: '巨大なハンマーで装甲ごと叩き割ってくる豪快な大王！',
+    description: 'すいこみでバフを剥がし、豪快なスーパーデデデジャンプを叩き込む！',
   },
   {
     id: 'meta_knight',
@@ -386,19 +409,23 @@ export const BOSSES: readonly BossDefinition[] = [
     recommendedPower: 10200,
     gimmick: {
       primaryStatus: 'freeze',
-      statusChance: 0.25,
+      statusChance: 0.24,
       armorPen: 0.2,
       phase2Threshold: 0.5,
       phase2AtkMult: 1.22,
-      phase2Name: 'マッハトルネイド展開',
-      signatureMove: 'ギャラクティックカウンター',
+      phase2Name: '仮面の本気・迅雷剣',
+      signatureMove: 'マッハトルネイド',
       hintTag: 'freeze',
+      bossPattern: 'meta_knight',
+      evasion: 0.22,
+      chargeText: 'マントを翻し竜巻を纏った！',
+      ultimateMove: 'マッハトルネイド',
     },
     uniqueRelicDrops: ['galaxia'],
     partDrops: ['dragoon_b', 'hydra_a'],
     spriteKey: 'boss_meta_knight',
     accentColor: '#3b82f6',
-    description: '超高速の連続斬りと鋭い氷風で畳み掛けてくる好敵手。',
+    description: '開幕に騎士の礼儀で力を授け、高い回避力とマッハトルネイドで挑む剣士。',
   },
   {
     id: 'marx',
@@ -416,21 +443,24 @@ export const BOSSES: readonly BossDefinition[] = [
     shardReward: 205,
     recommendedPower: 18500,
     gimmick: {
-      primaryStatus: 'curse',
-      statusChance: 0.3,
+      primaryStatus: 'freeze',
+      statusChance: 0.28,
       hasBarrier: true,
       barrierTurns: 2,
       phase2Threshold: 0.5,
       phase2AtkMult: 1.25,
       phase2Name: '翼の暴走形態',
-      signatureMove: 'ブラックホール＆アイスボム',
+      signatureMove: 'ブラックホール＆極太レーザー',
       hintTag: 'curse',
+      bossPattern: 'marx',
+      chargeText: '異次元が歪み、闇の力が収束する！',
+      ultimateMove: 'マルク極太レーザー',
     },
     uniqueRelicDrops: ['star_rod'],
     partDrops: ['dragoon_b', 'dragoon_c', 'hydra_b'],
     spriteKey: 'boss_marx',
     accentColor: '#a855f7',
-    description: '呪いとブラックホールでトリッキーに攻める銀河の道化師。',
+    description: 'ブラックホールの割合ダメージと予兆極太レーザー、凍結攻撃を操る道化師。',
   },
   {
     id: 'magolor',
@@ -456,14 +486,17 @@ export const BOSSES: readonly BossDefinition[] = [
       phase2Threshold: 0.5,
       phase2AtkMult: 1.28,
       phase2Name: 'マスタークラウン覚醒',
-      signatureMove: 'キルニードル＆異空間バリア',
+      signatureMove: 'ブラックホール＆マホロア砲',
       hintTag: 'barrier',
+      bossPattern: 'magolor',
+      chargeText: 'マスタークラウンから極光が充填される！',
+      ultimateMove: 'マホロア砲',
     },
     uniqueRelicDrops: ['master_crown'],
     partDrops: ['dragoon_c', 'hydra_b', 'hydra_c'],
     spriteKey: 'boss_magolor',
     accentColor: '#6366f1',
-    description: 'マスタークラウンの力を宿した本編最終ボス。バリアを突破せよ！',
+    description: 'ブラックホールと極太マホロア砲、第2形態バリア再展開を持つ本編最終ボス。',
   },
   // True Arena Bosses (4)
   {
@@ -491,6 +524,9 @@ export const BOSSES: readonly BossDefinition[] = [
       isTrueBoss: true,
       signatureMove: 'ミサイル＆デデデトルネイド',
       hintTag: 'armor_pen',
+      bossPattern: 'masked_dedede',
+      chargeText: 'ハンマーのジェットエンジンが唸り始めた！',
+      ultimateMove: 'デデデトルネイド',
     },
     uniqueRelicDrops: ['dedede_hammer', 'star_rod'],
     partDrops: ['hydra_c'],
@@ -519,18 +555,22 @@ export const BOSSES: readonly BossDefinition[] = [
       armorPen: 0.32,
       hasBarrier: true,
       barrierTurns: 2,
-      phase2Threshold: 0.45,
+      phase2Threshold: 0.5,
       phase2AtkMult: 1.28,
       phase2Name: '時界大斬撃',
       isTrueBoss: true,
       signatureMove: 'レボリューションソード',
       hintTag: 'freeze',
+      bossPattern: 'galacta_knight',
+      evasion: 0.2,
+      chargeText: 'ランスを天に掲げ、時空に亀裂が走る！',
+      ultimateMove: 'レボリューションソード',
     },
     uniqueRelicDrops: ['galaxia', 'star_rod'],
     partDrops: ['dragoon_c', 'hydra_c'],
     spriteKey: 'boss_galacta_knight',
     accentColor: '#f472b6',
-    description: '時空を切り裂く銀河最強の騎士。凍結対策と超火力が不可欠。',
+    description: '時空を切り裂く銀河最強の騎士。高い回避と凍結、大斬撃を乗り越えよ！',
   },
   {
     id: 'marx_soul',
@@ -557,14 +597,17 @@ export const BOSSES: readonly BossDefinition[] = [
       phase2AtkMult: 1.3,
       phase2Name: 'デッドリーサン暴走',
       isTrueBoss: true,
-      signatureMove: 'デッドリーボウル＆スプラッシュ',
+      signatureMove: 'ブラックホール＆デッドリーサン',
       hintTag: 'curse',
+      bossPattern: 'marx_soul',
+      chargeText: '混沌の叫びとともに極大ブラックホールが膨張する！',
+      ultimateMove: 'デッドリーサン＆極太レーザー',
     },
     uniqueRelicDrops: ['master_crown', 'star_rod'],
     partDrops: ['dragoon_c', 'hydra_c'],
     spriteKey: 'boss_marx_soul',
     accentColor: '#e879f9',
-    description: '絶望的な魔力と呪いで回復を妨げる魂の具現。スターロッドが有効！',
+    description: '呪いとブラックホール、レーザーで攻め立てる魂の具現。スターロッドが有効！',
   },
   {
     id: 'morpho_knight',
@@ -593,6 +636,9 @@ export const BOSSES: readonly BossDefinition[] = [
       isTrueBoss: true,
       signatureMove: '幽冥の双剣＆音波波動',
       hintTag: 'survivability',
+      bossPattern: 'morpho_knight',
+      chargeText: '極楽の紅蝶が舞い上がり、双剣が灼熱に燃える！',
+      ultimateMove: '幽冥双剣・紅蓮波動',
     },
     uniqueRelicDrops: ['master_crown', 'star_rod', 'galaxia'],
     partDrops: ['dragoon_c', 'hydra_c'],
@@ -607,6 +653,7 @@ export const BOSS_MAP: Record<BossId, BossDefinition> = Object.fromEntries(
 ) as Record<BossId, BossDefinition>;
 
 export function getInfiniteEnemy(floor: number, index: number): {
+  enemyId: string;
   name: string;
   spriteKey: string;
   hp: number;
@@ -620,6 +667,13 @@ export function getInfiniteEnemy(floor: number, index: number): {
   statusSkill?: EnemyTemplate['statusSkill'];
   statusChance?: number;
   isGuardian: boolean;
+  isMiniBoss?: boolean;
+  isRare?: boolean;
+  idleAnim?: EnemyTemplate['idleAnim'];
+  aiKind?: EnemyTemplate['aiKind'];
+  fixedDamageTaken?: number;
+  enrageThreshold?: number;
+  chargeMoveName?: string;
 } {
   const safeFloor = Math.max(1, Math.floor(floor));
   const scale = Math.pow(1.135, safeFloor - 1);
@@ -634,6 +688,7 @@ export function getInfiniteEnemy(floor: number, index: number): {
   if (isGuardian) {
     const bossTpl = BOSSES[(Math.floor(safeFloor / 5) - 1) % BOSSES.length];
     return {
+      enemyId: bossTpl.id,
       name: `無限の番人 ${bossTpl.name} (B${safeFloor}F)`,
       spriteKey: bossTpl.spriteKey,
       hp: Math.round(baseHp * 3.1),
@@ -647,23 +702,63 @@ export function getInfiniteEnemy(floor: number, index: number): {
       statusSkill: bossTpl.gimmick.primaryStatus,
       statusChance: 0.28,
       isGuardian: true,
+      isMiniBoss: true,
+      idleAnim: 'float',
+      aiKind: 'mini_boss',
+      chargeMoveName: bossTpl.gimmick.signatureMove,
     };
   }
 
+  const isGordo = tpl.id === 'gordo';
   return {
+    enemyId: tpl.id,
     name: `${tpl.name}・幻影 (B${safeFloor}F)`,
     spriteKey: tpl.spriteKey,
-    hp: Math.round(baseHp * tpl.hpMult),
+    hp: isGordo ? 5 + (safeFloor % 3) : Math.round(baseHp * tpl.hpMult),
     atk: Math.round(baseAtk * tpl.atkMult),
     def: Math.round(baseDef * tpl.defMult),
     spd: baseSpd + Math.round(tpl.spd * 0.2),
-    exp: Math.round(2800 * scale),
-    stars: Math.round(2900 * scale),
-    shards: Math.round(58 * Math.pow(1.08, safeFloor - 1)),
+    exp: Math.round(2800 * scale * (isGordo ? 2.2 : 1)),
+    stars: Math.round(2900 * scale * (isGordo ? 2.5 : 1)),
+    shards: Math.round(58 * Math.pow(1.08, safeFloor - 1) * (isGordo ? 3 : 1)),
     itemLevel: 45 + Math.floor(safeFloor * 1.2),
     statusSkill: tpl.statusSkill,
     statusChance: tpl.statusChance,
     isGuardian: false,
+    isMiniBoss: tpl.isMiniBoss,
+    isRare: tpl.isRare,
+    idleAnim: tpl.idleAnim,
+    aiKind: tpl.aiKind,
+    fixedDamageTaken: tpl.fixedDamageTaken,
+    enrageThreshold: tpl.enrageThreshold,
+    chargeMoveName: tpl.chargeMoveName,
+  };
+}
+
+export function enemyTemplateToBattleInput(
+  tpl: EnemyTemplate,
+  stats: { hp: number; atk: number; def: number; spd?: number; critRate?: number; displayName?: string },
+) {
+  const isGordo = tpl.id === 'gordo' || tpl.aiKind === 'gordo';
+  return {
+    bossId: null as null,
+    enemyId: tpl.id,
+    name: stats.displayName ?? tpl.name,
+    spriteKey: tpl.spriteKey,
+    hp: isGordo ? Math.max(5, Math.min(7, Math.round(stats.hp))) : Math.max(1, Math.round(stats.hp)),
+    atk: Math.max(1, Math.round(stats.atk)),
+    def: Math.max(0, Math.round(stats.def)),
+    spd: Math.max(1, Math.round(stats.spd ?? tpl.spd)),
+    critRate: stats.critRate ?? (tpl.isMiniBoss ? 0.12 : 0.05),
+    statusSkill: tpl.statusSkill,
+    statusChance: tpl.statusChance,
+    isMiniBoss: tpl.isMiniBoss,
+    isRareEnemy: tpl.isRare,
+    idleAnim: tpl.idleAnim,
+    aiKind: tpl.aiKind ?? (isGordo ? 'gordo' : tpl.id === 'scarfy' ? 'scarfy' : tpl.isMiniBoss ? 'mini_boss' : 'normal'),
+    fixedDamageTaken: isGordo ? 1 : tpl.fixedDamageTaken,
+    enrageThreshold: tpl.id === 'scarfy' ? (tpl.enrageThreshold ?? 0.3) : tpl.enrageThreshold,
+    chargeMoveName: tpl.chargeMoveName,
   };
 }
 

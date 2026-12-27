@@ -141,11 +141,29 @@ function sanitizeLoadedState(raw: unknown): GameState | null {
   if (typeof obj.lastSavedAt !== 'number' || !Number.isFinite(obj.lastSavedAt)) return null;
   if (!obj.equipped || !obj.abilities || !obj.companions || !obj.compendium) return null;
 
-  const base = createInitialState(obj.seed ?? 20261227, obj.createdAt ?? Date.now());
+  const base = createInitialState(
+    typeof obj.seed === 'number' && Number.isFinite(obj.seed) ? obj.seed : 20261227,
+    typeof obj.createdAt === 'number' && Number.isFinite(obj.createdAt) ? obj.createdAt : Date.now(),
+  );
+  const rawRelics = Array.isArray(obj.equipped.relics) ? obj.equipped.relics : [null, null];
   return {
     ...base,
     ...obj,
     version: SAVE_VERSION,
+    equipped: {
+      weapon: obj.equipped.weapon ?? null,
+      armor: obj.equipped.armor ?? null,
+      accessory: obj.equipped.accessory ?? null,
+      relics: [rawRelics[0] ?? null, rawRelics[1] ?? null],
+    },
+    inventory: Array.isArray(obj.inventory) ? obj.inventory : [],
+    bossDefeats: obj.bossDefeats && typeof obj.bossDefeats === 'object' ? obj.bossDefeats : {},
+    relicsOwned: Array.isArray(obj.relicsOwned) ? obj.relicsOwned : [],
+    equippedCompanions: Array.isArray(obj.equippedCompanions)
+      ? obj.equippedCompanions.slice(0, 2)
+      : [...base.equippedCompanions],
+    achievements: Array.isArray(obj.achievements) ? obj.achievements : [],
+    lastExploreLog: Array.isArray(obj.lastExploreLog) ? obj.lastExploreLog : [...base.lastExploreLog],
     prestigeUpgrades: {
       ...base.prestigeUpgrades,
       ...(obj.prestigeUpgrades ?? {}),
@@ -163,8 +181,12 @@ function sanitizeLoadedState(raw: unknown): GameState | null {
       ...(obj.relicParts ?? {}),
     },
     compendium: {
-      ...base.compendium,
-      ...(obj.compendium ?? {}),
+      enemies: Array.isArray(obj.compendium.enemies) ? obj.compendium.enemies : [],
+      bosses: Array.isArray(obj.compendium.bosses) ? obj.compendium.bosses : [],
+      abilities: Array.isArray(obj.compendium.abilities) ? obj.compendium.abilities : [...base.compendium.abilities],
+      companions: Array.isArray(obj.compendium.companions) ? obj.compendium.companions : [...base.compendium.companions],
+      relics: Array.isArray(obj.compendium.relics) ? obj.compendium.relics : [],
+      parts: Array.isArray(obj.compendium.parts) ? obj.compendium.parts : [],
     },
     settings: {
       ...base.settings,

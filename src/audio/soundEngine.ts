@@ -12,7 +12,12 @@ export type SeKind =
   | 'victory'
   | 'defeat'
   | 'halberd'
-  | 'prestige';
+  | 'prestige'
+  | 'warning'
+  | 'dodge'
+  | 'explode'
+  | 'buff'
+  | 'weakness';
 
 const BGM_PATTERNS: Record<
   BgmTrack,
@@ -247,6 +252,29 @@ class SoundEngine {
         [523, 659, 784, 1046, 1318, 1568].forEach((f, idx) => {
           this.playTone(f, 0.22, 'triangle', v * 0.72, undefined, idx * 0.065);
         });
+        break;
+      case 'warning':
+        this.playTone(185, 0.16, 'sawtooth', v * 0.78, 150);
+        this.playTone(220, 0.16, 'square', v * 0.55, 190, 0.18);
+        this.playTone(185, 0.24, 'sawtooth', v * 0.82, 130, 0.36);
+        break;
+      case 'dodge':
+        this.playTone(620, 0.07, 'sine', v * 0.55, 1180);
+        this.playTone(900, 0.08, 'triangle', v * 0.4, 1480, 0.03);
+        break;
+      case 'explode':
+        this.playTone(150, 0.28, 'sawtooth', v * 0.95, 42);
+        this.playTone(98, 0.36, 'square', v * 0.75, 34, 0.04);
+        this.playTone(320, 0.14, 'sawtooth', v * 0.55, 65, 0.08);
+        break;
+      case 'buff':
+        this.playTone(440, 0.08, 'triangle', v * 0.7, 554);
+        this.playTone(554, 0.09, 'triangle', v * 0.7, 659, 0.07);
+        this.playTone(659, 0.18, 'triangle', v * 0.8, 880, 0.14);
+        break;
+      case 'weakness':
+        this.playTone(587, 0.07, 'square', v * 0.75, 880);
+        this.playTone(1046, 0.14, 'triangle', v * 0.88, 1396, 0.04);
         break;
     }
   }

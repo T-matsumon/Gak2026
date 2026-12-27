@@ -76,6 +76,7 @@ export function BossTab({
                 <div className="w-14 h-14 rounded-2xl bg-slate-900/90 border border-indigo-400/50 flex items-center justify-center shrink-0">
                   <GameSprite
                     assetKey={boss.spriteKey}
+                    enemyId={boss.id}
                     alt={boss.name}
                     className="w-12 h-12"
                     fallback={<EnemyOrBossSvg spriteKey={boss.spriteKey} className="w-12 h-12" />}
@@ -183,7 +184,13 @@ export function BossTab({
                     key={bid}
                     className="p-2 rounded-xl bg-black/40 border border-rose-400/40 flex items-center gap-2"
                   >
-                    <EnemyOrBossSvg spriteKey={b.spriteKey} className="w-9 h-9 shrink-0" />
+                    <GameSprite
+                      assetKey={b.spriteKey}
+                      enemyId={b.id}
+                      alt={b.name}
+                      className="w-9 h-9 shrink-0"
+                      fallback={<EnemyOrBossSvg spriteKey={b.spriteKey} className="w-9 h-9 shrink-0" />}
+                    />
                     <div className="min-w-0">
                       <div className="text-[10px] font-black truncate">{b.name}</div>
                       <div className="text-[9px] text-rose-200 font-bold">
