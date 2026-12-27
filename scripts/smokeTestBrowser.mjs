@@ -115,7 +115,7 @@ try {
   await wait(150);
   await page.click('#btn-open-kawasaki-pot');
   await wait(200);
-  await page.getByText('コックカワサキの鍋で一括煮込み').waitFor({ state: 'visible' });
+  await page.getByRole('heading', { name: 'コックカワサキの鍋で一括煮込み' }).waitFor({ state: 'visible' });
   await page.getByRole('button', { name: '閉じる' }).click();
   await wait(150);
   console.log('Chef Kawasaki pot modal PASS');
@@ -125,7 +125,7 @@ try {
   await wait(150);
   await page.getByRole('button', { name: 'ストーリー' }).click();
   await wait(150);
-  await page.getByText('ストーリー回想').waitFor({ state: 'visible' });
+  await page.getByRole('heading', { name: 'ストーリー回想' }).waitFor({ state: 'visible' });
   await page.getByRole('button', { name: /設定・保存/ }).click();
   await wait(150);
   await page.click('#btn-toggle-autoskip-story');
