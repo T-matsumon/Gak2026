@@ -9,6 +9,7 @@ import { CompanionsTab } from './components/CompanionsTab.tsx';
 import { ExploreTab } from './components/ExploreTab.tsx';
 import { GearTab } from './components/GearTab.tsx';
 import { OfflineResultModal } from './components/OfflineResultModal.tsx';
+import { StoryModal } from './components/StoryModal.tsx';
 import { TopBar } from './components/TopBar.tsx';
 import {
   abandonArena,
@@ -21,7 +22,9 @@ import {
   equipCopyAbility,
   equipItem,
   equipRelicSlot,
+  executeSmartDismantle,
   fightCurrentArenaBoss,
+  markStorySeen,
   proceedArenaNextBoss,
   rerollItem,
   restEatTomato,
@@ -33,6 +36,12 @@ import {
   upgradeCopyAbility,
 } from './engine/actions.ts';
 import { AREA_MAP, BOSS_MAP } from './engine/data/areas.ts';
+import {
+  STORY_MAP,
+  getAreaArrivalStoryId,
+  getPostBossStoryId,
+  getPreBossStoryId,
+} from './engine/data/stories.ts';
 import { resolveOfflineProgress, runSingleExploreEncounter, type RealtimeExploreOutcome } from './engine/offline.ts';
 import { buyPrestigeUpgrade, canPrestige, performPrestige } from './engine/prestige.ts';
 import {
@@ -55,6 +64,8 @@ import type {
   OfflineReport,
   PrestigeUpgradeId,
   Rarity,
+  SmartDismantleFilter,
+  StoryId,
 } from './engine/types.ts';
 
 type ActiveBattle = {
@@ -73,6 +84,9 @@ export function App({ offlineReady }: { offlineReady: boolean }) {
   const [activeBattle, setActiveBattle] = useState<ActiveBattle | null>(null);
   const [lastEncounter, setLastEncounter] = useState<RealtimeExploreOutcome | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [activeStory, setActiveStory] = useState<StoryId | null>(null);
+  const storyQueueRef = useRef<StoryId[]>([]);
+  const storyAfterRef = useRef<(() => void) | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -110,6 +124,44 @@ export function App({ offlineReady }: { offlineReady: boolean }) {
     stateRef.current = next;
     setState(next);
   }, []);
+
+  const openStoryQueue = useCallback((ids: StoryId[], after?: () => void) => {
+    if (ids.length === 0) {
+      after?.();
+      return;
+    }
+    const [first, ...rest] = ids;
+    storyQueueRef.current = rest;
+    storyAfterRef.current = after ?? null;
+    setActiveStory(first);
+  }, []);
+
+  const handleFinishStory = useCallback(() => {
+    const finishedId = activeStory;
+    if (finishedId) {
+      commitState((d) => {
+        markStorySeen(d, finishedId);
+      });
+    }
+    if (storyQueueRef.current.length > 0) {
+      const [nextId, ...rest] = storyQueueRef.current;
+      storyQueueRef.current = rest;
+      setActiveStory(nextId);
+      return;
+    }
+    setActiveStory(null);
+    const after = storyAfterRef.current;
+    storyAfterRef.current = null;
+    after?.();
+  }, [activeStory, commitState]);
+
+  // Show Area 1 arrival story on fresh boot when unseen and no offline modal is open
+  useEffect(() => {
+    if (offlineReport || activeBattle || activeStory) return;
+    if (stateRef.current.currentArea === 1 && !stateRef.current.seenStories.includes('area1_arrive')) {
+      openStoryQueue(['area1_arrive']);
+    }
+  }, [activeBattle, activeStory, offlineReport, openStoryQueue]);
 
   // Process initial offline progress on boot (>= 60 seconds away)
   useEffect(() => {
@@ -160,7 +212,7 @@ export function App({ offlineReady }: { offlineReady: boolean }) {
 
   // Realtime auto-battle ticker when not inside a blocking boss battle modal
   useEffect(() => {
-    if (activeBattle || offlineReport || state.arena?.inRest) return;
+    if (activeBattle || offlineReport || state.arena?.inRest || activeStory) return;
     const speedFactor = Math.max(1, computePlayerStats(stateRef.current).offlineSpeedMult);
     const intervalMs = Math.max(1800, Math.round(2800 / speedFactor));
     const timer = window.setInterval(() => {
@@ -184,16 +236,24 @@ export function App({ offlineReady }: { offlineReady: boolean }) {
       setLastEncounter(outcome);
     }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [activeBattle, offlineReport, showToast, state.arena?.inRest, state.currentArea, state.equipped.relics]);
+  }, [activeBattle, activeStory, offlineReport, showToast, state.arena?.inRest, state.currentArea, state.equipped.relics]);
 
   const stats = useMemo(() => computePlayerStats(state), [state]);
 
   // Handlers
   const handleSelectArea = (area: AreaId) => {
+    let changedOk = false;
     commitState((draft) => {
       const res = setCurrentArea(draft, area);
+      changedOk = res.ok;
       showToast(res.message);
     });
+    if (changedOk) {
+      const arrId = getAreaArrivalStoryId(area);
+      if (arrId && !stateRef.current.seenStories.includes(arrId)) {
+        openStoryQueue([arrId]);
+      }
+    }
   };
 
   const handleGoCurrentBoss = () => {
@@ -204,15 +264,60 @@ export function App({ offlineReady }: { offlineReady: boolean }) {
     handleChallengeBoss(bossId);
   };
 
-  const handleChallengeBoss = (bossId: BossId) => {
+  const launchBossBattle = (bossId: BossId) => {
     const next = cloneState(stateRef.current);
     const res = challengeAreaBoss(next, bossId, Date.now());
     saveToLocalStorage(next);
+    stateRef.current = next;
     setState(next);
     setActiveBattle({
       result: res,
-      contextLabel: bossId === 'infinite_guardian' ? `無限ダンジョン B${state.infiniteFloor}F` : `エリアボス: ${BOSS_MAP[bossId].name}`,
+      contextLabel: bossId === 'infinite_guardian' ? `無限ダンジョン B${next.infiniteFloor}F` : `エリアボス: ${BOSS_MAP[bossId].name}`,
     });
+  };
+
+  const handleChallengeBoss = (bossId: BossId) => {
+    const preId = getPreBossStoryId(bossId);
+    const shouldSkip =
+      preId !== null &&
+      stateRef.current.settings.autoSkipSeenStories &&
+      stateRef.current.seenStories.includes(preId);
+    if (preId && !shouldSkip) {
+      openStoryQueue([preId], () => launchBossBattle(bossId));
+      return;
+    }
+    launchBossBattle(bossId);
+  };
+
+  const handleCloseBattle = () => {
+    const finished = activeBattle;
+    setActiveBattle(null);
+    if (!finished || !finished.result.won) return;
+
+    const queue: StoryId[] = [];
+    const postId = finished.result.bossId ? getPostBossStoryId(finished.result.bossId) : null;
+    if (postId) {
+      const skipPost =
+        stateRef.current.settings.autoSkipSeenStories &&
+        stateRef.current.seenStories.includes(postId);
+      if (!skipPost) queue.push(postId);
+    }
+    if (
+      finished.result.bossId === 'magolor' &&
+      !stateRef.current.seenStories.includes('arena_unlock')
+    ) {
+      queue.push('arena_unlock');
+    }
+    if (
+      finished.arenaStep &&
+      stateRef.current.arenaClearCount >= 1 &&
+      !stateRef.current.seenStories.includes('true_arena_unlock')
+    ) {
+      queue.push('true_arena_unlock');
+    }
+    if (queue.length > 0) {
+      openStoryQueue(queue);
+    }
   };
 
   const handleStartArena = (mode: ArenaMode) => {
@@ -224,6 +329,7 @@ export function App({ offlineReady }: { offlineReady: boolean }) {
     }
     const step = fightCurrentArenaBoss(next, Date.now());
     saveToLocalStorage(next);
+    stateRef.current = next;
     setState(next);
     if (step) {
       setActiveBattle({
@@ -241,6 +347,7 @@ export function App({ offlineReady }: { offlineReady: boolean }) {
     proceedArenaNextBoss(next);
     const step = fightCurrentArenaBoss(next, Date.now());
     saveToLocalStorage(next);
+    stateRef.current = next;
     setState(next);
     if (step) {
       setActiveBattle({
@@ -271,6 +378,7 @@ export function App({ offlineReady }: { offlineReady: boolean }) {
       return { ok: false, message: res.error ?? '復元に失敗しました。' };
     }
     saveToLocalStorage(res.state);
+    stateRef.current = res.state;
     setState(res.state);
     showToast('セーブデータを復元しました！');
     return { ok: true, message: `復元完了！（Lv.${res.state.level} / 転生${res.state.prestigeCount}回）` };
@@ -279,9 +387,13 @@ export function App({ offlineReady }: { offlineReady: boolean }) {
   const handleResetGame = () => {
     const fresh = createInitialState(Date.now() >>> 0, Date.now());
     saveToLocalStorage(fresh);
+    stateRef.current = fresh;
     setState(fresh);
     setLastEncounter(null);
     setActiveBattle(null);
+    storyQueueRef.current = [];
+    storyAfterRef.current = null;
+    setActiveStory(null);
     showToast('データを初期化しました。');
   };
 
@@ -354,12 +466,13 @@ export function App({ offlineReady }: { offlineReady: boolean }) {
                 showToast(r.message);
               })
             }
-            onBulkSell={() =>
+            onSmartDismantle={(filter: SmartDismantleFilter) =>
               commitState((d) => {
-                const r = bulkSellInventory(d);
+                const r = executeSmartDismantle(d, filter);
+                if (r.count > 0) soundEngine.playSe('enhance');
                 showToast(
                   r.count > 0
-                    ? `${r.count}件分解！★+${r.stars} / かけら+${r.shards}`
+                    ? `鍋で${r.count}件煮込み！★+${r.stars} / かけら+${r.shards}`
                     : '対象装備がありません。',
                 );
               })
@@ -436,6 +549,7 @@ export function App({ offlineReady }: { offlineReady: boolean }) {
             onUpdateSettings={handleUpdateSettings}
             onImportSave={handleImportSave}
             onResetGame={handleResetGame}
+            onReplayStory={(sid) => openStoryQueue([sid])}
           />
         ) : null}
       </main>
@@ -473,7 +587,16 @@ export function App({ offlineReady }: { offlineReady: boolean }) {
           speed={state.settings.battleSpeed}
           contextLabel={activeBattle.contextLabel}
           onChangeSpeed={(s) => handleUpdateSettings({ battleSpeed: s })}
-          onClose={() => setActiveBattle(null)}
+          onClose={handleCloseBattle}
+        />
+      ) : null}
+
+      {/* Story Event Modal */}
+      {activeStory ? (
+        <StoryModal
+          key={activeStory}
+          episode={STORY_MAP[activeStory]}
+          onFinish={handleFinishStory}
         />
       ) : null}
 

@@ -59,8 +59,9 @@ export function ItemDetailModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-2">
-      <div className="w-full max-w-[400px] max-h-[86dvh] flex flex-col pop-card overflow-hidden anim-slide-up">
-        <div className={`px-4 py-3 border-b-2 flex items-center justify-between gap-2 ${rm.bgClass}`}>
+      <div className="w-full max-w-[400px] max-h-[85dvh] flex flex-col pop-card overflow-hidden anim-slide-up">
+        {/* Header */}
+        <div className={`shrink-0 px-4 py-3 border-b-2 flex items-center justify-between gap-2 ${rm.bgClass}`}>
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-white/90 border border-current/25 flex items-center justify-center shrink-0">
               <SlotIconSvg slot={item.slot} color={rm.color} className="w-7 h-7" />
@@ -77,13 +78,14 @@ export function ItemDetailModal({
           <button
             type="button"
             onClick={onClose}
-            className="pop-btn w-8 h-8 rounded-full bg-white/90 border border-slate-300 text-slate-600 font-black"
+            className="pop-btn shrink-0 w-8 h-8 rounded-full bg-white/90 border border-slate-300 text-slate-600 font-black"
           >
             ✕
           </button>
         </div>
 
-        <div className="p-3.5 safe-scroll space-y-3 text-xs">
+        {/* Scrollable Details */}
+        <div className="flex-1 min-h-0 p-3.5 safe-scroll space-y-3 text-xs">
           <div className="flex items-center justify-between bg-slate-50 rounded-xl p-2.5 border border-slate-200">
             <div>
               <span className="text-[10px] font-bold text-slate-500">装備スコア</span>
@@ -100,17 +102,11 @@ export function ItemDetailModal({
                 ) : null}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => onToggleLock(item.id)}
-              className={`pop-btn px-3 py-1.5 rounded-xl border-2 text-[11px] font-black ${
-                item.locked
-                  ? 'bg-amber-100 border-amber-400 text-amber-800'
-                  : 'bg-white border-slate-300 text-slate-600'
-              }`}
-            >
-              {item.locked ? '保護中' : '保護する'}
-            </button>
+            {item.originArea ? (
+              <span className="px-2 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-[10px] font-bold text-sky-700">
+                {item.originArea === 'infinite' ? '無限産' : `エリア${item.originArea}産`}
+              </span>
+            ) : null}
           </div>
 
           <div className="space-y-1">
@@ -135,13 +131,13 @@ export function ItemDetailModal({
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-black text-slate-500">
                 ランダムオプション（タップで1枠ロック）
               </span>
               {stats.rerollCostMult < 1 ? (
-                <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
-                  マホロア効果: 再抽選半額！
+                <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 shrink-0">
+                  マホロア効果: 半額！
                 </span>
               ) : null}
             </div>
@@ -208,7 +204,22 @@ export function ItemDetailModal({
           </button>
         </div>
 
-        <div className="p-3 border-t border-amber-100 bg-amber-50/60 flex gap-2">
+        {/* Sticky Bottom Action Bar: Lock / Dismantle / Equip always reachable */}
+        <div
+          className="shrink-0 p-3 border-t-2 border-amber-200 bg-amber-50/95 flex items-center gap-2"
+          style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}
+        >
+          <button
+            type="button"
+            onClick={() => onToggleLock(item.id)}
+            className={`pop-btn min-h-[44px] px-3 rounded-2xl border-2 text-xs font-black shrink-0 ${
+              item.locked
+                ? 'bg-amber-200 border-amber-500 text-amber-950'
+                : 'bg-white border-slate-300 text-slate-700'
+            }`}
+          >
+            {item.locked ? '🔒 ロック中' : '🔓 ロック'}
+          </button>
           {!isEquipped ? (
             <>
               <button
@@ -218,7 +229,7 @@ export function ItemDetailModal({
                   onSell(item.id);
                   onClose();
                 }}
-                className="pop-btn px-3 py-2.5 rounded-2xl bg-slate-200 border border-slate-300 text-slate-700 text-xs font-black"
+                className="pop-btn min-h-[44px] px-3 rounded-2xl bg-rose-100 border-2 border-rose-300 text-rose-800 text-xs font-black shrink-0"
               >
                 分解 (★{fmtNum(sellVal.stars)})
               </button>
@@ -228,7 +239,7 @@ export function ItemDetailModal({
                   onEquip(item.id);
                   onClose();
                 }}
-                className="pop-btn flex-1 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-green-500 border-2 border-green-700/30 text-white text-sm font-black shadow"
+                className="pop-btn min-h-[44px] flex-1 rounded-2xl bg-gradient-to-r from-emerald-400 to-green-500 border-2 border-green-700/30 text-white text-sm font-black shadow"
               >
                 装備する！
               </button>
@@ -237,7 +248,7 @@ export function ItemDetailModal({
             <button
               type="button"
               onClick={onClose}
-              className="pop-btn w-full py-2.5 rounded-2xl bg-amber-300 border-2 border-amber-500/40 text-amber-950 text-sm font-black"
+              className="pop-btn min-h-[44px] flex-1 rounded-2xl bg-amber-300 border-2 border-amber-500/40 text-amber-950 text-sm font-black"
             >
               閉じる
             </button>

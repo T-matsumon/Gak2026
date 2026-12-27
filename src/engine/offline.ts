@@ -103,7 +103,12 @@ export function grantDropsFromPool(
     const equipChance = Math.min(0.92, (0.28 + dropRate * 0.08) * rollMult);
     if (rng.chance(equipChance)) {
       state.itemSeq += 1;
-      items.push(generateEquipment(rng, state.itemSeq, itemLevel, dropRate, { now }));
+      items.push(
+        generateEquipment(rng, state.itemSeq, itemLevel, dropRate, {
+          now,
+          originArea: state.currentArea,
+        }),
+      );
     }
   }
 
@@ -253,7 +258,12 @@ export function resolveOfflineProgress(
   const tempItems: EquipmentItem[] = [];
   for (let i = 0; i < actualRollCount; i++) {
     state.itemSeq += 1;
-    tempItems.push(generateEquipment(rng, state.itemSeq, itemLevel, stats.dropRate, { now }));
+    tempItems.push(
+      generateEquipment(rng, state.itemSeq, itemLevel, stats.dropRate, {
+        now,
+        originArea: state.currentArea,
+      }),
+    );
   }
 
   // Sort best first so kept items stay awesome when inventory approaches capacity
@@ -609,6 +619,7 @@ export function runSingleExploreEncounter(
       minRarity,
       isBoss: true,
       now,
+      originArea: state.currentArea,
     });
     drops.items.unshift(rareItem);
   }

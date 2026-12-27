@@ -1,10 +1,19 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { previewSmartDismantle } from '../engine/actions.ts';
 import { RARITY_META, SLOT_LABEL_JA } from '../engine/data/items.ts';
 import { RELIC_MAP } from '../engine/data/relics.ts';
-import type { ComputedStats, EquipSlot, EquipmentItem, GameState, Rarity } from '../engine/types.ts';
+import type {
+  ComputedStats,
+  EquipSlot,
+  EquipmentItem,
+  GameState,
+  Rarity,
+  SmartDismantleFilter,
+} from '../engine/types.ts';
 import { fmtNum, fmtPct } from '../utils/format.ts';
 import { RelicSvg, SlotIconSvg } from './art/ItemRelicSvgs.tsx';
 import { ItemDetailModal } from './ItemDetailModal.tsx';
+import { SmartDismantleModal } from './SmartDismantleModal.tsx';
 
 type GearTabProps = {
   state: GameState;
@@ -14,7 +23,7 @@ type GearTabProps = {
   onRerollItem: (itemId: string, lockedAffixId?: string) => void;
   onToggleLock: (itemId: string) => void;
   onSellItem: (itemId: string) => void;
-  onBulkSell: () => void;
+  onSmartDismantle: (filter: SmartDismantleFilter) => void;
   onChangeAutoSell: (value: Rarity | 'none') => void;
   onEquipRelic: (slotIndex: 0 | 1, relicId: GameState['equipped']['relics'][0]) => void;
 };
@@ -27,13 +36,24 @@ export function GearTab({
   onRerollItem,
   onToggleLock,
   onSellItem,
-  onBulkSell,
+  onSmartDismantle,
   onChangeAutoSell,
   onEquipRelic,
 }: GearTabProps) {
   const [slotFilter, setSlotFilter] = useState<EquipSlot | 'all'>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pickingRelicSlot, setPickingRelicSlot] = useState<0 | 1 | null>(null);
+  const [potOpen, setPotOpen] = useState(false);
+
+  const weakerCount = useMemo(
+    () =>
+      previewSmartDismantle(state, {
+        lowerScoreThanEquipped: true,
+        maxRarity: 'none',
+        olderThanArea: 'none',
+      }).count,
+    [state],
+  );
 
   const selectedItem =
     selectedId
@@ -85,7 +105,7 @@ export function GearTab({
   };
 
   return (
-    <div className="p-3 space-y-3">
+    <div className="p-3 pb-24 space-y-3">
       {/* Stat Summary */}
       <div className="pop-card p-3">
         <div className="flex items-center justify-between mb-2">
@@ -162,7 +182,7 @@ export function GearTab({
       {pickingRelicSlot !== null ? (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3">
           <div className="w-full max-w-[380px] max-h-[80dvh] flex flex-col pop-card overflow-hidden anim-slide-up">
-            <div className="px-4 py-3 bg-amber-100 border-b border-amber-200 flex items-center justify-between">
+            <div className="shrink-0 px-4 py-3 bg-amber-100 border-b border-amber-200 flex items-center justify-between">
               <span className="font-black text-sm text-amber-950">
                 遺物枠 {pickingRelicSlot + 1} を選択
               </span>
@@ -174,7 +194,7 @@ export function GearTab({
                 ✕
               </button>
             </div>
-            <div className="p-3 safe-scroll space-y-2 text-xs">
+            <div className="flex-1 min-h-0 p-3 safe-scroll space-y-2 text-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -219,9 +239,9 @@ export function GearTab({
         </div>
       ) : null}
 
-      {/* Inventory & Auto-sell */}
+      {/* Inventory & Chef Kawasaki Pot */}
       <div className="pop-card p-3 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-black text-slate-800">
             所持装備 ({state.inventory.length}/80)
           </h3>
@@ -229,24 +249,29 @@ export function GearTab({
             <select
               value={state.settings.autoSellBelow}
               onChange={(e) => onChangeAutoSell(e.target.value as Rarity | 'none')}
-              className="px-2 py-1 rounded-xl border border-slate-300 bg-white text-[10px] font-bold text-slate-700"
+              className="px-2 py-1.5 rounded-xl border border-slate-300 bg-white text-[10px] font-bold text-slate-700"
               aria-label="自動分解レアリティ"
             >
               <option value="none">自動分解OFF</option>
-              <option value="uncommon">C以下分解</option>
-              <option value="rare">UC以下分解</option>
-              <option value="epic">R以下分解</option>
-              <option value="legendary">SR以下分解</option>
+              <option value="uncommon">C以下自動</option>
+              <option value="rare">UC以下自動</option>
+              <option value="epic">R以下自動</option>
+              <option value="legendary">SR以下自動</option>
             </select>
-            <button
-              type="button"
-              onClick={onBulkSell}
-              className="pop-btn px-2 py-1 rounded-xl bg-amber-200 border border-amber-400 text-[10px] font-black text-amber-950"
-            >
-              一括分解
-            </button>
           </div>
         </div>
+
+        <button
+          id="btn-open-kawasaki-pot"
+          type="button"
+          onClick={() => setPotOpen(true)}
+          className="pop-btn w-full min-h-[42px] px-3 py-2 rounded-2xl bg-gradient-to-r from-orange-400 via-amber-400 to-rose-400 border-2 border-orange-600/30 text-slate-950 text-xs font-black shadow flex items-center justify-between gap-2"
+        >
+          <span>🍲 コックカワサキの鍋で一括煮込み</span>
+          <span className="shrink-0 px-2 py-0.5 rounded-full bg-white/90 text-rose-700 text-[10px] font-black">
+            弱装備 {weakerCount}件
+          </span>
+        </button>
 
         <div className="grid grid-cols-4 gap-1 text-[10px] font-black">
           {(['all', 'weapon', 'armor', 'accessory'] as const).map((f) => (
@@ -254,7 +279,7 @@ export function GearTab({
               key={f}
               type="button"
               onClick={() => setSlotFilter(f)}
-              className={`pop-btn py-1 rounded-xl border ${
+              className={`pop-btn py-1.5 rounded-xl border ${
                 slotFilter === f
                   ? 'bg-sky-500 text-white border-sky-600'
                   : 'bg-white text-slate-600 border-slate-200'
@@ -280,7 +305,7 @@ export function GearTab({
                   key={item.id}
                   type="button"
                   onClick={() => setSelectedId(item.id)}
-                  className={`pop-btn w-full p-2 rounded-2xl border-2 flex items-center justify-between gap-2 text-left ${rm.bgClass}`}
+                  className={`pop-btn w-full p-2.5 rounded-2xl border-2 flex items-center justify-between gap-2 text-left ${rm.bgClass}`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <div className="w-8 h-8 rounded-xl bg-white/90 border border-current/15 flex items-center justify-center shrink-0">
@@ -293,6 +318,7 @@ export function GearTab({
                       </div>
                       <div className="text-[9px] font-bold opacity-80">
                         Lv.{item.level} / スコア {item.score}
+                        {item.originArea ? ` / ${item.originArea === 'infinite' ? '無限' : `A${item.originArea}`}` : ''}
                       </div>
                     </div>
                   </div>
@@ -322,6 +348,14 @@ export function GearTab({
           onToggleLock={onToggleLock}
           onSell={onSellItem}
           onClose={() => setSelectedId(null)}
+        />
+      ) : null}
+
+      {potOpen ? (
+        <SmartDismantleModal
+          state={state}
+          onExecute={onSmartDismantle}
+          onClose={() => setPotOpen(false)}
         />
       ) : null}
     </div>

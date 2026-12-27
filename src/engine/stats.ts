@@ -103,10 +103,10 @@ function addPercent(target: Record<StatKey, number>, src: Partial<Record<StatKey
 
 export function computePlayerStats(state: GameState): ComputedStats {
   const lv = Math.max(1, state.level);
-  // Base stats scaled cleanly by level
-  let flatHp = 150 + (lv - 1) * 32 + Math.pow(Math.max(0, lv - 1), 1.38) * 3.2;
+  // Base stats scaled cleanly by level (balanced so both defense and DPS matter)
+  let flatHp = 125 + (lv - 1) * 24 + Math.pow(Math.max(0, lv - 1), 1.35) * 2.4;
   let flatAtk = 18 + (lv - 1) * 5.0 + Math.pow(Math.max(0, lv - 1), 1.34) * 0.85;
-  let flatDef = 5 + (lv - 1) * 2.0 + Math.pow(Math.max(0, lv - 1), 1.28) * 0.35;
+  let flatDef = 4 + (lv - 1) * 1.6 + Math.pow(Math.max(0, lv - 1), 1.25) * 0.28;
   let flatSpd = 12 + (lv - 1) * 0.38;
 
   const pct: Record<StatKey, number> = {
@@ -121,7 +121,7 @@ export function computePlayerStats(state: GameState): ComputedStats {
     dropRate: 1.0,
     expMult: 1.0,
     starMult: 1.0,
-    regenPct: 0.015,
+    regenPct: 0.005,
     trueBossDmg: 1.0,
     skillPower: 1.0,
   };
@@ -217,8 +217,8 @@ export function computePlayerStats(state: GameState): ComputedStats {
   // Prestige upgrades
   const pu = state.prestigeUpgrades;
   pct.atk += (pu.star_power ?? 0) * 0.12;
-  pct.hp += (pu.star_vitality ?? 0) * 0.12;
-  pct.def += (pu.star_vitality ?? 0) * 0.12;
+  pct.hp += (pu.star_vitality ?? 0) * 0.09;
+  pct.def += (pu.star_vitality ?? 0) * 0.09;
   pct.spd += (pu.star_speed ?? 0) * 0.05;
   pct.critRate += (pu.star_speed ?? 0) * 0.015;
   pct.dropRate += (pu.star_fortune ?? 0) * 0.12;
@@ -256,7 +256,7 @@ export function computePlayerStats(state: GameState): ComputedStats {
   const dropRate = Math.max(0.5, pct.dropRate);
   const expMult = Math.max(0.5, pct.expMult);
   const starMult = Math.max(0.5, pct.starMult);
-  const regenPct = Math.min(0.28, Math.max(0, pct.regenPct));
+  const regenPct = Math.min(0.12, Math.max(0, pct.regenPct));
   const trueBossDmg = Math.max(1.0, pct.trueBossDmg);
   const skillPower = Math.max(0.5, pct.skillPower);
 

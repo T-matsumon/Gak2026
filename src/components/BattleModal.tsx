@@ -125,6 +125,17 @@ export function BattleModal({
   const summonMaxHp = currentEvt?.summonMaxHp ?? 0;
   const atkBuffPct = currentEvt?.playerAtkBuffPct ?? 0;
   const showDefeatBurst = finished && result.won;
+  const timeLimitSec = result.timeLimitSec;
+  const elapsedSec = currentEvt?.elapsedSec ?? (finished ? result.elapsedSec : 0);
+  const remainingSec =
+    timeLimitSec !== undefined ? Math.max(0, timeLimitSec - elapsedSec) : null;
+  const remainingTimePct =
+    timeLimitSec !== undefined && remainingSec !== null
+      ? Math.max(0, Math.min(100, (remainingSec / Math.max(1, timeLimitSec)) * 100))
+      : 100;
+  const isTimeWarning = remainingSec !== null && remainingSec <= 10 && !result.won;
+  const isTimeUpBanner =
+    currentEvt?.kind === 'time_up' || (finished && result.diagnostics.timedOut);
 
   const playerPct = currentEvt
     ? Math.max(0, Math.min(100, (currentEvt.playerHp / Math.max(1, currentEvt.playerMaxHp)) * 100))
@@ -173,7 +184,7 @@ export function BattleModal({
           else if (evt.kind === 'halberd_cannon') soundEngine.playSe('halberd');
           else if (evt.kind === 'revive' || evt.kind === 'heal') soundEngine.playSe('heal');
           else if (evt.kind === 'dodge') soundEngine.playSe('dodge');
-          else if (evt.kind === 'self_destruct' || evt.kind === 'black_hole') soundEngine.playSe('explode');
+          else if (evt.kind === 'self_destruct' || evt.kind === 'black_hole' || evt.kind === 'time_up') soundEngine.playSe('explode');
           else if (evt.kind === 'buff') soundEngine.playSe('buff');
           else if (evt.kind === 'weakness' || evt.isWeakness) soundEngine.playSe('weakness');
           else if (evt.kind === 'player_skill' || evt.kind === 'phase2') soundEngine.playSe('skill');
@@ -255,7 +266,7 @@ export function BattleModal({
       </div>
 
       {/* Stage */}
-      <div className="relative h-60 shrink-0 overflow-hidden border-b border-white/20">
+      <div className="relative h-64 shrink-0 overflow-hidden border-b border-white/20">
         <StageBackdrop
           areaId={state.currentArea}
           mode={result.isTrueBoss ? 'true_boss' : 'boss'}
@@ -298,6 +309,30 @@ export function BattleModal({
                 style={{ width: `${enemyPct}%` }}
               />
             </div>
+            {timeLimitSec !== undefined && remainingSec !== null ? (
+              <div
+                className={`mt-1 px-2 py-0.5 rounded-lg border text-[9px] font-black shadow ${
+                  isTimeWarning || isTimeUpBanner
+                    ? 'bg-rose-600/95 border-yellow-200 text-yellow-100 animate-pulse'
+                    : 'bg-slate-900/85 border-sky-300/60 text-sky-100'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1 mb-0.5">
+                  <span>⏱ 残り {remainingSec.toFixed(1)}秒</span>
+                  <span className="opacity-80">/ {timeLimitSec}秒</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-black/50 overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-150 ${
+                      isTimeWarning || isTimeUpBanner
+                        ? 'bg-gradient-to-r from-red-500 to-yellow-300'
+                        : 'bg-gradient-to-r from-cyan-400 to-emerald-400'
+                    }`}
+                    style={{ width: `${remainingTimePct}%` }}
+                  />
+                </div>
+              </div>
+            ) : null}
             {nextIntent && !finished ? (
               <div
                 className={`mt-1 px-2 py-0.5 rounded-lg border text-[9px] font-black flex items-center gap-1 shadow ${intentBadgeClass}`}
@@ -342,8 +377,12 @@ export function BattleModal({
           <div className="absolute inset-x-8 top-16 z-30 pointer-events-none text-center py-1.5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-400 border border-white text-slate-950 font-black text-xs shadow-lg anim-banner">
             {currentEvt.text}
           </div>
+        ) : isTimeUpBanner ? (
+          <div className="absolute inset-x-6 top-20 z-30 pointer-events-none text-center py-2.5 rounded-2xl bg-gradient-to-r from-red-700 via-rose-600 to-red-700 border-2 border-yellow-200 text-yellow-100 font-black text-base tracking-widest shadow-2xl animate-pulse">
+            ⏱ TIME UP!!
+          </div>
         ) : currentEvt?.kind === 'telegraph' ? (
-          <div className="absolute inset-x-6 top-16 z-30 pointer-events-none text-center py-1.5 rounded-2xl bg-amber-500/95 border border-yellow-100 text-amber-950 font-black text-[11px] shadow-lg anim-banner">
+          <div className="absolute inset-x-6 top-20 z-30 pointer-events-none text-center py-1.5 rounded-2xl bg-amber-500/95 border border-yellow-100 text-amber-950 font-black text-[11px] shadow-lg anim-banner">
             ⚠️ {currentEvt.text}
           </div>
         ) : null}
@@ -539,7 +578,8 @@ export function BattleModal({
           ) : (
             <div className="rounded-2xl p-3.5 bg-rose-950/70 border-2 border-rose-400 space-y-2 anim-slide-up">
               <div className="text-base font-black text-rose-200">
-                敗北…（{result.turns}ターン / 与ダメ{' '}
+                {result.diagnostics.timedOut ? '時間切れ敗北（TIME UP!!）' : '敗北…'}（
+                {result.turns}ターン / {result.elapsedSec.toFixed(1)}秒 / 与ダメ{' '}
                 {Math.round(result.diagnostics.damageRatio * 100)}%）
               </div>
               <div className="space-y-1.5">
@@ -573,7 +613,7 @@ export function BattleModal({
                         ? 'text-fuchsia-300'
                         : evt.kind === 'telegraph'
                           ? 'text-amber-300'
-                          : evt.kind === 'black_hole' || evt.kind === 'self_destruct'
+                          : evt.kind === 'black_hole' || evt.kind === 'self_destruct' || evt.kind === 'time_up'
                             ? 'text-rose-400'
                             : evt.kind === 'buff'
                               ? 'text-sky-300'

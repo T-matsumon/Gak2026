@@ -5,8 +5,9 @@ import { BOSSES, ENEMIES, NORMAL_BOSS_ORDER, TRUE_BOSS_ORDER } from '../engine/d
 import { COMPANIONS } from '../engine/data/companions.ts';
 import { COPY_ABILITIES } from '../engine/data/copyAbilities.ts';
 import { RELICS } from '../engine/data/relics.ts';
+import { STORY_EPISODES } from '../engine/data/stories.ts';
 import { exportSaveString } from '../engine/save.ts';
-import type { GameSettings, GameState, Rarity } from '../engine/types.ts';
+import type { GameSettings, GameState, Rarity, StoryId } from '../engine/types.ts';
 
 type CompendiumTabProps = {
   state: GameState;
@@ -14,6 +15,7 @@ type CompendiumTabProps = {
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
   onImportSave: (text: string) => { ok: boolean; message: string };
   onResetGame: () => void;
+  onReplayStory: (storyId: StoryId) => void;
 };
 
 export function CompendiumTab({
@@ -22,8 +24,9 @@ export function CompendiumTab({
   onUpdateSettings,
   onImportSave,
   onResetGame,
+  onReplayStory,
 }: CompendiumTabProps) {
-  const [sub, setSub] = useState<'compendium' | 'achievements' | 'settings'>('compendium');
+  const [sub, setSub] = useState<'compendium' | 'story' | 'achievements' | 'settings'>('compendium');
   const [saveText, setSaveText] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -51,12 +54,13 @@ export function CompendiumTab({
   };
 
   return (
-    <div className="p-3 space-y-3">
-      <div className="grid grid-cols-3 gap-1.5 bg-amber-100/80 p-1 rounded-2xl border border-amber-200">
+    <div className="p-3 pb-24 space-y-3">
+      <div className="grid grid-cols-4 gap-1 bg-amber-100/80 p-1 rounded-2xl border border-amber-200">
         {(
           [
-            ['compendium', `図鑑 ${prog.percent}%`],
-            ['achievements', `実績 ${state.achievements.length}/${ACHIEVEMENTS.length}`],
+            ['compendium', `図鑑${prog.percent}%`],
+            ['story', 'ストーリー'],
+            ['achievements', `実績${state.achievements.length}`],
             ['settings', '設定・保存'],
           ] as const
         ).map(([id, label]) => (
@@ -199,6 +203,51 @@ export function CompendiumTab({
         </div>
       ) : null}
 
+      {sub === 'story' ? (
+        <div className="space-y-2">
+          <div className="pop-card-sky p-3 flex items-center justify-between text-xs">
+            <div>
+              <h3 className="font-black text-sky-950">ストーリー回想</h3>
+              <div className="text-[10px] font-bold text-sky-700">
+                解放済: {state.seenStories.length} / {STORY_EPISODES.length} 話
+              </div>
+            </div>
+            <span className="px-2 py-0.5 rounded-full bg-white border border-sky-200 text-[10px] font-black text-sky-800">
+              {Math.round((state.seenStories.length / Math.max(1, STORY_EPISODES.length)) * 100)}%
+            </span>
+          </div>
+          {STORY_EPISODES.map((ep) => {
+            const seen = state.seenStories.includes(ep.id);
+            return (
+              <div
+                key={ep.id}
+                className={`pop-card p-2.5 flex items-center justify-between gap-2 ${
+                  seen ? 'bg-white border-amber-300' : 'bg-slate-50 border-slate-200 opacity-70'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="text-[9px] font-black text-amber-700">{ep.triggerLabel}</div>
+                  <div className="text-xs font-black text-slate-800 truncate">
+                    {seen ? ep.title : '？？？'}
+                  </div>
+                  <div className="text-[10px] font-bold text-slate-500 truncate">
+                    {seen ? ep.subtitle : '冒険を進めると解放'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={!seen}
+                  onClick={() => onReplayStory(ep.id)}
+                  className="pop-btn shrink-0 px-3 py-1.5 rounded-xl bg-amber-400 border border-amber-600/30 text-amber-950 text-[11px] font-black"
+                >
+                  再生 ▶
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+
       {sub === 'achievements' ? (
         <div className="space-y-2">
           {ACHIEVEMENTS.map((ach) => {
@@ -322,6 +371,23 @@ export function CompendiumTab({
                 className="w-full accent-amber-500"
               />
             </label>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold">既読ストーリーを自動スキップ</span>
+              <button
+                id="btn-toggle-autoskip-story"
+                type="button"
+                onClick={() =>
+                  onUpdateSettings({ autoSkipSeenStories: !state.settings.autoSkipSeenStories })
+                }
+                className={`pop-btn px-3 py-1 rounded-xl font-black border shrink-0 ${
+                  state.settings.autoSkipSeenStories
+                    ? 'bg-amber-400 text-amber-950 border-amber-500'
+                    : 'bg-slate-200 text-slate-600 border-slate-300'
+                }`}
+              >
+                {state.settings.autoSkipSeenStories ? 'ON' : 'OFF'}
+              </button>
+            </div>
             <label className="flex items-center justify-between font-bold">
               <span>放置・獲得装備の自動分解</span>
               <select

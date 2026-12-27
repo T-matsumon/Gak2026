@@ -11,6 +11,7 @@ import {
   EQUIP_SLOTS,
   RARITY_ORDER,
   type Affix,
+  type AreaId,
   type EquipSlot,
   type EquipmentItem,
   type Rarity,
@@ -95,6 +96,7 @@ export function generateEquipment(
     forcedRarity?: Rarity;
     isBoss?: boolean;
     now?: number;
+    originArea?: AreaId;
   },
 ): EquipmentItem {
   const slot = options?.slot ?? rng.pick(EQUIP_SLOTS);
@@ -178,6 +180,7 @@ export function generateEquipment(
     locked: false,
     score: 0,
     createdAt: options?.now ?? Date.now(),
+    originArea: options?.originArea,
   };
   item.score = computeItemScore(item);
   return item;

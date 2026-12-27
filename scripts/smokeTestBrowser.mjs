@@ -95,6 +95,14 @@ try {
   }
   console.log('Service Worker registered:', swRegistered, 'controlled:', swControlled);
 
+  // Dismiss initial Area 1 arrival story if shown
+  const initialSkip = page.locator('#btn-skip-story');
+  if (await initialSkip.isVisible().catch(() => false)) {
+    await initialSkip.click();
+    await wait(200);
+    console.log('Initial area1_arrive story skip PASS');
+  }
+
   // Navigate all 5 tabs
   for (const tab of ['gear', 'companions', 'boss', 'compendium', 'explore']) {
     await page.click(`#tab-${tab}`);
@@ -102,11 +110,28 @@ try {
   }
   console.log('All 5 tabs navigation PASS');
 
-  // Test Save Export / Import flow
+  // Test Chef Kawasaki Smart Dismantle pot modal on Gear tab
+  await page.click('#tab-gear');
+  await wait(150);
+  await page.click('#btn-open-kawasaki-pot');
+  await wait(200);
+  await page.getByText('コックカワサキの鍋で一括煮込み').waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: '閉じる' }).click();
+  await wait(150);
+  console.log('Chef Kawasaki pot modal PASS');
+
+  // Test Story Gallery & Auto-skip toggle + Save Export / Import flow
   await page.click('#tab-compendium');
   await wait(150);
+  await page.getByRole('button', { name: 'ストーリー' }).click();
+  await wait(150);
+  await page.getByText('ストーリー回想').waitFor({ state: 'visible' });
   await page.getByRole('button', { name: /設定・保存/ }).click();
   await wait(150);
+  await page.click('#btn-toggle-autoskip-story');
+  await wait(100);
+  await page.click('#btn-toggle-autoskip-story');
+  await wait(100);
   await page.click('#btn-export-save');
   await wait(150);
   const exported = await page.inputValue('#textarea-save-data');
@@ -115,16 +140,23 @@ try {
   }
   await page.click('#btn-import-save');
   await wait(200);
-  console.log('Save export/import UI PASS (len:', exported.length, ')');
+  console.log('Story gallery, auto-skip & Save export/import UI PASS (len:', exported.length, ')');
 
-  // Test Boss Challenge modal launch
+  // Test Boss Challenge pre-boss story skip + BattleModal 60s timer
   await page.click('#tab-explore');
   await wait(150);
   await page.click('#btn-challenge-area-boss');
-  await wait(450);
+  await wait(250);
+  const preBossSkip = page.locator('#btn-skip-story');
+  if (await preBossSkip.isVisible().catch(() => false)) {
+    await preBossSkip.click();
+    await wait(250);
+  }
+  await page.getByText(/\/ 60秒/).waitFor({ state: 'visible' });
+  await wait(250);
   await page.getByRole('button', { name: /閉じる/ }).click();
   await wait(200);
-  console.log('Boss battle modal launch PASS');
+  console.log('Boss battle modal (60s timer) launch PASS');
 
   // Test offline reload!
   if (swControlled) {

@@ -119,6 +119,7 @@ export type EquipmentItem = {
   locked: boolean;
   score: number;
   createdAt: number;
+  originArea?: AreaId;
 };
 
 export type CopyAbilityState = {
@@ -444,6 +445,7 @@ export type BattleEventKind =
   | 'resist'
   | 'phase2'
   | 'barrier_break'
+  | 'time_up'
   | 'victory'
   | 'defeat';
 
@@ -471,6 +473,8 @@ export type BattleEvent = {
   summonHp?: number;
   summonMaxHp?: number;
   playerAtkBuffPct?: number;
+  elapsedSec?: number;
+  timeLimitSec?: number;
 };
 
 export type BattleDiagnostics = {
@@ -507,6 +511,8 @@ export type BattleResult = {
   isMiniBoss?: boolean;
   idleAnim?: EnemyIdleAnim;
   turns: number;
+  elapsedSec: number;
+  timeLimitSec?: number;
   remainingPlayerHp: number;
   playerMaxHp: number;
   enemyMaxHp: number;
@@ -525,6 +531,66 @@ export type BattleResult = {
     halberdUnlocked: boolean;
     leveledUp: number;
   };
+};
+
+export type StoryId =
+  | 'area1_arrive'
+  | 'area1_pre_boss'
+  | 'area1_post_boss'
+  | 'area2_arrive'
+  | 'area2_pre_boss'
+  | 'area2_post_boss'
+  | 'area3_arrive'
+  | 'area3_pre_boss'
+  | 'area3_post_boss'
+  | 'area4_arrive'
+  | 'area4_pre_boss'
+  | 'area4_post_boss'
+  | 'area5_arrive'
+  | 'area5_pre_boss'
+  | 'area5_post_boss'
+  | 'area6_arrive'
+  | 'area6_pre_boss'
+  | 'area6_post_boss'
+  | 'area7_arrive'
+  | 'area7_pre_boss'
+  | 'area7_post_boss'
+  | 'arena_unlock'
+  | 'true_arena_unlock';
+
+export type StorySpeakerId =
+  | 'hero'
+  | 'bandana_waddle_dee'
+  | 'kirby'
+  | 'king_dedede'
+  | 'meta_knight'
+  | 'animal_friends'
+  | 'magolor'
+  | 'whispy_woods'
+  | 'kracko'
+  | 'dyna_blade'
+  | 'marx';
+
+export type StoryLine = {
+  speaker: StorySpeakerId;
+  name: string;
+  side: 'left' | 'right';
+  text: string;
+};
+
+export type StoryEpisode = {
+  id: StoryId;
+  title: string;
+  subtitle: string;
+  triggerLabel: string;
+  areaId?: NormalAreaId;
+  lines: readonly StoryLine[];
+};
+
+export type SmartDismantleFilter = {
+  lowerScoreThanEquipped: boolean;
+  maxRarity: Rarity | 'none';
+  olderThanArea: AreaId | 'none';
 };
 
 export type OfflineReport = {
@@ -567,6 +633,7 @@ export type GameSettings = {
   bgmVolume: number;
   seVolume: number;
   battleSpeed: 1 | 2 | 4;
+  autoSkipSeenStories: boolean;
 };
 
 export type GameState = {
@@ -619,6 +686,7 @@ export type GameState = {
   };
   itemSeq: number;
   lastExploreLog: string[];
+  seenStories: StoryId[];
 };
 
 export type CompendiumProgress = {

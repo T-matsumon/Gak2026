@@ -1,5 +1,6 @@
 import { COPY_ABILITIES } from './data/copyAbilities.ts';
 import { createInitialPrestigeUpgrades } from './data/prestige.ts';
+import { getInferredSeenStories } from './data/stories.ts';
 import type { CopyAbilityId, CopyAbilityState, GameState } from './types.ts';
 
 export const SAVE_VERSION = 1;
@@ -85,6 +86,7 @@ export function createInitialState(seed = 20261227, now: number = Date.now()): G
       bgmVolume: 0.35,
       seVolume: 0.55,
       battleSpeed: 2,
+      autoSkipSeenStories: false,
     },
     stats: {
       totalBattles: 0,
@@ -97,6 +99,7 @@ export function createInitialState(seed = 20261227, now: number = Date.now()): G
     },
     itemSeq: 1,
     lastExploreLog: ['プププランドでの冒険が始まった！'],
+    seenStories: [],
   };
 }
 
@@ -191,11 +194,18 @@ function sanitizeLoadedState(raw: unknown): GameState | null {
     settings: {
       ...base.settings,
       ...(obj.settings ?? {}),
+      autoSkipSeenStories:
+        typeof obj.settings?.autoSkipSeenStories === 'boolean'
+          ? obj.settings.autoSkipSeenStories
+          : false,
     },
     stats: {
       ...base.stats,
       ...(obj.stats ?? {}),
     },
+    seenStories: Array.isArray(obj.seenStories)
+      ? obj.seenStories
+      : getInferredSeenStories(obj),
   };
 }
 

@@ -47,6 +47,8 @@ type Milestones = {
   finalInfiniteFloor: number;
   finalPower: number;
   highTierCount: number;
+  bossTimeUps: number;
+  bossTimeUpIds: Record<string, number>;
 };
 
 const ABILITY_PRIORITY = [
@@ -204,7 +206,12 @@ function autoBuyPrestigeUpgrades(state: GameState): void {
   }
 }
 
-function tryArena(state: GameState, mode: 'arena' | 'true_arena', now: number): boolean {
+function tryArena(
+  state: GameState,
+  mode: 'arena' | 'true_arena',
+  now: number,
+  onTimeUp?: (bossId: string) => void,
+): boolean {
   autoManageBuild(state, mode === 'true_arena');
   const start = startArena(state, mode, now);
   if (!start.ok) return false;
@@ -221,7 +228,13 @@ function tryArena(state: GameState, mode: 'arena' | 'true_arena', now: number): 
       proceedArenaNextBoss(state);
     }
     const step = fightCurrentArenaBoss(state, now);
-    if (!step || step.failed) return false;
+    if (!step) return false;
+    if (step.failed) {
+      if (step.result.diagnostics.timedOut && step.result.bossId) {
+        onTimeUp?.(step.result.bossId);
+      }
+      return false;
+    }
     if (step.clearedAll) return true;
   }
   return false;
@@ -253,6 +266,13 @@ export function simulate90Days(seed: number, verbose = false): Milestones {
     finalInfiniteFloor: 0,
     finalPower: 0,
     highTierCount: 0,
+    bossTimeUps: 0,
+    bossTimeUpIds: {},
+  };
+
+  const recordTimeUp = (id: string) => {
+    ms.bossTimeUps += 1;
+    ms.bossTimeUpIds[id] = (ms.bossTimeUpIds[id] ?? 0) + 1;
   };
 
   for (let day = 1; day <= 90; day++) {
@@ -281,6 +301,7 @@ export function simulate90Days(seed: number, verbose = false): Milestones {
           if (res.won) {
             autoManageBuild(state, false);
           } else {
+            if (res.diagnostics.timedOut) recordTimeUp(bossId);
             break;
           }
         }
@@ -289,7 +310,8 @@ export function simulate90Days(seed: number, verbose = false): Milestones {
       // Also farm unlocked story bosses once per session if missing relics/parts
       if (state.highestAreaCleared >= 3 && state.highestAreaCleared < 7) {
         const farmBoss = NORMAL_BOSS_ORDER[Math.max(0, state.highestAreaCleared - 1)];
-        challengeAreaBoss(state, farmBoss, now);
+        const farmRes = challengeAreaBoss(state, farmBoss, now);
+        if (!farmRes.won && farmRes.diagnostics.timedOut) recordTimeUp(farmBoss);
       }
 
       // Prestige strategy: realistic safety-valve when hitting walls!
@@ -312,7 +334,7 @@ export function simulate90Days(seed: number, verbose = false): Milestones {
       if (state.highestAreaCleared >= 7 && state.arenaClearCount === 0 && day >= 30) {
         const stats = computePlayerStats(state);
         if (stats.powerScore >= 28000) {
-          tryArena(state, 'arena', now);
+          tryArena(state, 'arena', now, recordTimeUp);
         }
       }
 
@@ -320,7 +342,7 @@ export function simulate90Days(seed: number, verbose = false): Milestones {
       if (state.arenaClearCount >= 1 && state.trueArenaClearCount === 0 && day >= 58) {
         const stats = computePlayerStats(state);
         if (stats.powerScore >= 95000) {
-          tryArena(state, 'true_arena', now);
+          tryArena(state, 'true_arena', now, recordTimeUp);
         }
       }
 
@@ -329,7 +351,8 @@ export function simulate90Days(seed: number, verbose = false): Milestones {
         const stats = computePlayerStats(state);
         const estReq = 30000 * Math.pow(1.135, state.infiniteFloor - 1);
         if (stats.powerScore >= estReq * 0.78) {
-          challengeAreaBoss(state, 'infinite_guardian', now);
+          const infRes = challengeAreaBoss(state, 'infinite_guardian', now);
+          if (!infRes.won && infRes.diagnostics.timedOut) recordTimeUp('infinite_guardian');
         }
       }
 
@@ -355,7 +378,7 @@ export function simulate90Days(seed: number, verbose = false): Milestones {
       const comp = getCompendiumProgress(state);
       const stats = computePlayerStats(state);
       console.log(
-        `  Day ${String(day).padStart(2)} | Lv${String(state.level).padStart(3)} | Area:${state.highestAreaCleared}/7 | P:${state.prestigeCount} | Pow:${stats.powerScore} | Arena:${state.arenaClearCount} | True:${state.trueArenaClearCount} | Inf:B${state.highestInfiniteFloor}F | Comp:${comp.percent}% | Halberd:${state.halberdUnlocked ? 'Y' : 'N'}`,
+        `  Day ${String(day).padStart(2)} | Lv${String(state.level).padStart(3)} | Area:${state.highestAreaCleared}/7 | P:${state.prestigeCount} | Pow:${stats.powerScore} | Arena:${state.arenaClearCount} | True:${state.trueArenaClearCount} | Inf:B${state.highestInfiniteFloor}F | Comp:${comp.percent}% | Halberd:${state.halberdUnlocked ? 'Y' : 'N'} | TU:${ms.bossTimeUps}`,
       );
     }
   }
@@ -385,8 +408,11 @@ console.log('=== 星のハクスラ 90日バランスシミュレーター ===')
 for (const seed of seeds) {
   console.log(`\n[Seed ${seed}]`);
   const m = simulate90Days(seed, seed === 2026);
+  const tuDetail = Object.entries(m.bossTimeUpIds)
+    .map(([k, v]) => `${k}:${v}`)
+    .join(',');
   console.log(
-    `  Summary: A1=D${m.area1Day} A3=D${m.area3Day} A7=D${m.area7Day} P1=D${m.firstPrestigeDay} P3=D${m.thirdPrestigeDay} Part=D${m.firstPartDay} Dragoon=D${m.dragoonDay} Hydra=D${m.hydraDay} Arena=D${m.arenaClearDay} Halberd=D${m.halberdDay} TrueArena=D${m.trueArenaClearDay} Comp80=D${m.compendium80Day} Inf10=D${m.infinite10Day} FinalComp=${m.finalCompendiumPct}% FinalInf=B${m.finalInfiniteFloor}F Pow=${m.finalPower}`,
+    `  Summary: A1=D${m.area1Day} A3=D${m.area3Day} A7=D${m.area7Day} P1=D${m.firstPrestigeDay} P3=D${m.thirdPrestigeDay} Part=D${m.firstPartDay} Dragoon=D${m.dragoonDay} Hydra=D${m.hydraDay} Arena=D${m.arenaClearDay} Halberd=D${m.halberdDay} TrueArena=D${m.trueArenaClearDay} Comp80=D${m.compendium80Day} Inf10=D${m.infinite10Day} FinalComp=${m.finalCompendiumPct}% FinalInf=B${m.finalInfiniteFloor}F Pow=${m.finalPower} TimeUps=${m.bossTimeUps}${tuDetail ? `(${tuDetail})` : ''}`,
   );
 
   if (strict) {

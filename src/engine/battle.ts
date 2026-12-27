@@ -126,7 +126,9 @@ function buildDefeatHints(
   if (diag.barrierTurnsHit > 0 || enemy.hintTag === 'barrier') {
     hints.push('異空間バリアでダメージが軽減されました：遺物「ハイドラ」「マスタークラウン」や高貫通能力（ウルトラソード等）で突破しましょう。');
   }
-  if (diag.timedOut || diag.damageRatio < 0.65) {
+  if (diag.timedOut) {
+    hints.unshift('時間切れ（火力不足）：制限時間60秒以内に削り切れませんでした！武器の強化（+値）・攻撃/会心/速度OP・高火力能力（ハンマー／クラッシュ／ウルトラソード）・火力系お供（カービィ／メタナイト／マホロア）を見直しましょう。');
+  } else if (diag.damageRatio < 0.65) {
     hints.push('火力不足で削り切れませんでした：武器の強化（+値）・攻撃/会心OPリロール・コピー能力のLv強化や転生を進めましょう。');
   }
   if (enemy.isTrueBoss && !state.equipped.relics.includes('star_rod')) {
@@ -234,6 +236,9 @@ export function simulateBattle(
   let buffStrippedCount = 0;
   let summonDamageTaken = 0;
   let scarfyExploded = false;
+  const timeLimitSec = enemy.bossId ? 60 : undefined;
+  let elapsedSec = 0;
+  let timedOutByClock = false;
   const statusInflicted: Partial<Record<StatusEffectId, number>> = {};
   const events: BattleEvent[] = [];
 
@@ -338,6 +343,8 @@ export function simulateBattle(
       summonHp: summonHp > 0 ? Math.max(0, Math.round(summonHp)) : undefined,
       summonMaxHp: summonMaxHp > 0 && summonHp > 0 ? summonMaxHp : undefined,
       playerAtkBuffPct: playerAtkBuffPct > 0 ? playerAtkBuffPct : undefined,
+      elapsedSec: Math.round(elapsedSec * 10) / 10,
+      timeLimitSec,
     });
   };
 
@@ -608,11 +615,30 @@ export function simulateBattle(
       (enemyStatus?.id === 'shock' ? 0.74 : 1) *
       (enemyStatus?.id === 'freeze' ? 0.68 : 1);
 
-    playerGauge += Math.max(5, pSpdEff);
-    enemyGauge += Math.max(5, eSpdEff);
+    const pRate = Math.max(5, pSpdEff);
+    const eRate = Math.max(5, eSpdEff);
+    const dtP = Math.max(0, (100 - playerGauge) / pRate);
+    const dtE = Math.max(0, (100 - enemyGauge) / eRate);
+    const stepTicks = Math.min(dtP, dtE);
+    playerGauge += pRate * stepTicks;
+    enemyGauge += eRate * stepTicks;
+    const bossRefSpd = Math.max(8, enemy.spd);
+    elapsedSec += ((stepTicks * bossRefSpd) / 100) * 3.0;
+
+    if (timeLimitSec !== undefined && elapsedSec >= timeLimitSec && enemyHp > 0) {
+      elapsedSec = timeLimitSec;
+      timedOutByClock = true;
+      pushEvent({
+        kind: 'time_up',
+        actor: '制限時間',
+        text: `TIME UP!! 制限時間${timeLimitSec}秒を超過した…！（残りHP ${Math.round((enemyHp / enemyMaxHp) * 100)}%）`,
+        isPlayerSide: false,
+      });
+      break;
+    }
 
     if (playerGauge >= enemyGauge) {
-      playerGauge -= 100;
+      playerGauge = Math.max(0, playerGauge - 100);
       turn += 1;
       playerTurnCount += 1;
       if (critBuffTurns > 0) critBuffTurns -= 1;
@@ -766,7 +792,7 @@ export function simulateBattle(
 
       if (invincibleTurns > 0) invincibleTurns -= 1;
     } else {
-      enemyGauge -= 100;
+      enemyGauge = Math.max(0, enemyGauge - 100);
       turn += 1;
       enemyTurnCount += 1;
 
@@ -1074,8 +1100,8 @@ export function simulateBattle(
     }
   }
 
-  const won = enemyHp <= 0 && playerHp > 0;
-  const timedOut = turn >= maxTurns && enemyHp > 0;
+  const timedOut = (timedOutByClock || turn >= maxTurns) && enemyHp > 0;
+  const won = enemyHp <= 0 && playerHp > 0 && !timedOutByClock;
 
   pushEvent({
     kind: won ? 'victory' : 'defeat',
@@ -1083,7 +1109,7 @@ export function simulateBattle(
     text: won
       ? `${enemy.name} を撃破した！`
       : timedOut
-        ? `時間切れ…（残りHP ${Math.round((enemyHp / enemyMaxHp) * 100)}%）`
+        ? `TIME UP!! 時間切れ敗北…（残りHP ${Math.round((enemyHp / enemyMaxHp) * 100)}%）`
         : `${enemy.name} に敗北してしまった…`,
     isPlayerSide: won,
   });
@@ -1121,6 +1147,8 @@ export function simulateBattle(
     isMiniBoss: Boolean(enemy.isMiniBoss),
     idleAnim: enemy.idleAnim,
     turns: turn,
+    elapsedSec: Math.round(elapsedSec * 10) / 10,
+    timeLimitSec,
     remainingPlayerHp: Math.max(0, Math.round(playerHp)),
     playerMaxHp,
     enemyMaxHp,

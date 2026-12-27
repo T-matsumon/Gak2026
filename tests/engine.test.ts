@@ -3,7 +3,10 @@ import { test } from 'node:test';
 import {
   craftLegendRelic,
   equipRelicSlot,
+  executeSmartDismantle,
   fightCurrentArenaBoss,
+  inferItemAreaOrder,
+  previewSmartDismantle,
   proceedArenaNextBoss,
   restEatTomato,
   startArena,
@@ -24,6 +27,7 @@ import { COMPANIONS } from '../src/engine/data/companions.ts';
 import { COPY_ABILITIES } from '../src/engine/data/copyAbilities.ts';
 import { getRerollCost } from '../src/engine/data/items.ts';
 import { RELICS } from '../src/engine/data/relics.ts';
+import { STORY_EPISODES } from '../src/engine/data/stories.ts';
 import { resolveOfflineProgress, runSingleExploreEncounter } from '../src/engine/offline.ts';
 import { createRng } from '../src/engine/rng.ts';
 import { createInitialState, exportSaveString, importSaveString } from '../src/engine/save.ts';
@@ -237,7 +241,7 @@ test('Scarfy transforms below 30% HP and self-destructs next turn', () => {
   state.equipped.weapon = null;
   const scarfy = enemyTemplateToBattleInput(ENEMY_MAP.scarfy, {
     hp: 150,
-    atk: 45,
+    atk: 16,
     def: 2,
     spd: 28,
   });
@@ -371,4 +375,117 @@ test('Legacy save with missing newer fields hydrates cleanly via importSaveStrin
   assert.deepEqual(imported.state?.compendium.enemies, ['waddle_dee']);
   assert.deepEqual(imported.state?.compendium.bosses, []);
   assert.ok(Array.isArray(imported.state?.lastExploreLog));
+  assert.equal(imported.state?.settings.autoSkipSeenStories, false);
+  assert.deepEqual(imported.state?.seenStories, []);
+});
+
+test('Smart dismantle respects lower score, rarity, older area, legacy originArea inference, and locked/equipped guards', () => {
+  const state = createInitialState(88);
+  const mkItem = (id: string, slot: 'weapon' | 'armor', rarity: 'common' | 'rare' | 'epic' | 'legendary', level: number, score: number, locked = false, originArea?: 1 | 2 | 3 | 4 | 5) => ({
+    id,
+    name: id,
+    baseId: 'test',
+    slot,
+    rarity,
+    level,
+    enhance: 0,
+    baseStats: { atk: 10 },
+    affixes: [],
+    locked,
+    score,
+    createdAt: 1000,
+    originArea,
+  });
+
+  state.equipped.weapon = mkItem('eq_wep', 'weapon', 'epic', 20, 500, false, 4);
+  state.inventory = [
+    mkItem('weak_ssr', 'weapon', 'legendary', 5, 220, false, 2),
+    mkItem('locked_weak', 'weapon', 'common', 1, 50, true, 1),
+    mkItem('strong_new', 'weapon', 'legendary', 25, 800, false, 5),
+    mkItem('legacy_old_weak', 'weapon', 'rare', 3, 180, false),
+    mkItem('common_armor', 'armor', 'common', 18, 300, false, 4),
+  ];
+
+  assert.equal(inferItemAreaOrder(state.inventory[3]), 1);
+
+  // Condition (a): lower score than equipped
+  const pA = previewSmartDismantle(state, {
+    lowerScoreThanEquipped: true,
+    maxRarity: 'none',
+    olderThanArea: 'none',
+  });
+  assert.deepEqual(pA.targets.map((i) => i.id).sort(), ['legacy_old_weak', 'weak_ssr']);
+
+  // Condition (b): max rarity rare
+  const pB = previewSmartDismantle(state, {
+    lowerScoreThanEquipped: false,
+    maxRarity: 'rare',
+    olderThanArea: 'none',
+  });
+  assert.deepEqual(pB.targets.map((i) => i.id).sort(), ['common_armor', 'legacy_old_weak']);
+
+  // Condition (c): older than area 4 (and weaker)
+  const pC = previewSmartDismantle(state, {
+    lowerScoreThanEquipped: false,
+    maxRarity: 'none',
+    olderThanArea: 4,
+  });
+  assert.deepEqual(pC.targets.map((i) => i.id).sort(), ['legacy_old_weak', 'weak_ssr']);
+
+  // Execute (a) + (b) combined: never dismantles locked_weak or strong_new or equipped
+  const prevStars = state.stars;
+  const res = executeSmartDismantle(state, {
+    lowerScoreThanEquipped: true,
+    maxRarity: 'common',
+    olderThanArea: 'none',
+  });
+  assert.equal(res.count, 3);
+  assert.ok(state.stars > prevStars);
+  assert.deepEqual(state.inventory.map((i) => i.id).sort(), ['locked_weak', 'strong_new']);
+});
+
+test('Boss battle enforces 60s TIME UP forced defeat and front-loads time-up hint', () => {
+  const state = createInitialState(404);
+  state.level = 1;
+  state.abilities.stone = { unlocked: true, level: 10 };
+  state.equippedAbility = 'stone';
+  const turtleBoss = {
+    ...bossDefToEnemyInput(BOSS_MAP.whispy_woods),
+    hp: 9999999,
+    atk: 1,
+    def: 10,
+    spd: 12,
+  };
+  const res = simulateBattle(state, turtleBoss, createRng(7), { maxTurns: 300, recordEvents: true });
+  assert.equal(res.won, false);
+  assert.equal(res.timeLimitSec, 60);
+  assert.equal(res.elapsedSec, 60);
+  assert.equal(res.diagnostics.timedOut, true);
+  assert.ok(res.events.some((e) => e.kind === 'time_up'));
+  assert.ok(res.diagnostics.hints[0].includes('時間切れ'));
+});
+
+test('Story catalog has 23 episodes (3-5 lines each) and legacy saves infer cleared seenStories', () => {
+  assert.equal(STORY_EPISODES.length, 23);
+  for (const ep of STORY_EPISODES) {
+    assert.ok(ep.lines.length >= 3 && ep.lines.length <= 5, `${ep.id} line count=${ep.lines.length}`);
+  }
+  const base = createInitialState(7, 1_700_000_000_000);
+  const legacy: Record<string, unknown> = {
+    level: 45,
+    lastSavedAt: 1_700_000_000_000,
+    highestAreaCleared: 7,
+    arenaClearCount: 1,
+    equipped: { weapon: null, armor: null, accessory: null },
+    abilities: base.abilities,
+    companions: base.companions,
+    compendium: base.compendium,
+  };
+  const imported = importSaveString(exportSaveString(legacy as unknown as ReturnType<typeof createInitialState>));
+  assert.equal(imported.ok, true);
+  assert.equal(imported.state?.seenStories.includes('area1_arrive'), true);
+  assert.equal(imported.state?.seenStories.includes('area7_post_boss'), true);
+  assert.equal(imported.state?.seenStories.includes('arena_unlock'), true);
+  assert.equal(imported.state?.seenStories.includes('true_arena_unlock'), true);
+  assert.equal(imported.state?.settings.autoSkipSeenStories, false);
 });

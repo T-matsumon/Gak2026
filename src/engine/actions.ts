@@ -12,7 +12,7 @@ import { BOSS_MAP, getInfiniteGuardianBoss } from './data/areas.ts';
 import { COPY_ABILITY_MAP, MAX_ABILITY_LEVEL, getAbilityUpgradeCost } from './data/copyAbilities.ts';
 import { MAX_ENHANCE, RARITY_META, getEnhanceCost, getRerollCost } from './data/items.ts';
 import { RELIC_MAP } from './data/relics.ts';
-import { generateEquipment, getSellValue, rerollItemAffixes, shouldAutoSell } from './loot.ts';
+import { generateEquipment, getSellValue, rarityRank, rerollItemAffixes, shouldAutoSell } from './loot.ts';
 import { applyExpAndLevelUp } from './offline.ts';
 import { createRng } from './rng.ts';
 import { computeItemScore, computePlayerStats, getSmithDiscountMult } from './stats.ts';
@@ -25,7 +25,10 @@ import type {
   CopyAbilityId,
   EquipmentItem,
   GameState,
+  Rarity,
   RelicId,
+  SmartDismantleFilter,
+  StoryId,
 } from './types.ts';
 
 export function cloneState(state: GameState): GameState {
@@ -353,6 +356,7 @@ function grantBossVictoryRewards(
       isBoss: true,
       minRarity,
       now,
+      originArea: typeof boss.areaId === 'number' ? boss.areaId : 'infinite',
     });
     state.stats.totalDrops += 1;
     if (state.inventory.length < 80) {
@@ -522,6 +526,7 @@ export function fightCurrentArenaBoss(
         forcedRarity: 'mythic',
         isBoss: true,
         now,
+        originArea: 'infinite',
       });
       if (state.inventory.length < 80) state.inventory.push(mythic);
       result.rewards.items.push(mythic);
@@ -558,4 +563,110 @@ export function proceedArenaNextBoss(state: GameState): void {
 
 export function abandonArena(state: GameState): void {
   state.arena = null;
+}
+
+export function areaIdToOrder(areaId: AreaId): number {
+  return areaId === 'infinite' ? 8 : areaId;
+}
+
+export function inferItemAreaOrder(item: EquipmentItem): number {
+  if (item.originArea !== undefined) {
+    return areaIdToOrder(item.originArea);
+  }
+  if (item.level <= 3) return 1;
+  if (item.level <= 7) return 2;
+  if (item.level <= 13) return 3;
+  if (item.level <= 20) return 4;
+  if (item.level <= 28) return 5;
+  if (item.level <= 37) return 6;
+  if (item.level <= 44) return 7;
+  return 8;
+}
+
+export function previewSmartDismantle(
+  state: GameState,
+  filter: SmartDismantleFilter,
+): {
+  targets: EquipmentItem[];
+  count: number;
+  stars: number;
+  shards: number;
+  byRarity: Partial<Record<Rarity, number>>;
+} {
+  const equippedIds = new Set<string>(
+    [state.equipped.weapon?.id, state.equipped.armor?.id, state.equipped.accessory?.id].filter(
+      (id): id is string => Boolean(id),
+    ),
+  );
+
+  // Max score per slot among inventory items (used as fallback when slot has no equipped item)
+  const maxScoreBySlot: Record<EquipmentItem['slot'], number> = {
+    weapon: 0,
+    armor: 0,
+    accessory: 0,
+  };
+  for (const item of state.inventory) {
+    if (item.score > maxScoreBySlot[item.slot]) {
+      maxScoreBySlot[item.slot] = item.score;
+    }
+  }
+
+  const targetAreaOrder =
+    filter.olderThanArea === 'none' ? null : areaIdToOrder(filter.olderThanArea);
+  const maxRank = filter.maxRarity === 'none' ? -1 : rarityRank(filter.maxRarity);
+
+  const targets: EquipmentItem[] = [];
+  const byRarity: Partial<Record<Rarity, number>> = {};
+  let stars = 0;
+  let shards = 0;
+
+  for (const item of state.inventory) {
+    // Always protect locked and equipped items
+    if (item.locked || equippedIds.has(item.id)) continue;
+
+    const equippedForSlot = state.equipped[item.slot];
+    const matchLowerScore =
+      filter.lowerScoreThanEquipped &&
+      equippedForSlot !== null &&
+      item.score < equippedForSlot.score;
+    const matchRarity = maxRank >= 0 && rarityRank(item.rarity) <= maxRank;
+    const matchOlderArea =
+      targetAreaOrder !== null &&
+      inferItemAreaOrder(item) < targetAreaOrder &&
+      (equippedForSlot !== null
+        ? item.score < equippedForSlot.score
+        : item.score < maxScoreBySlot[item.slot]);
+
+    if (matchLowerScore || matchRarity || matchOlderArea) {
+      targets.push(item);
+      const sv = getSellValue(item);
+      stars += sv.stars;
+      shards += sv.shards;
+      byRarity[item.rarity] = (byRarity[item.rarity] ?? 0) + 1;
+    }
+  }
+
+  return { targets, count: targets.length, stars, shards, byRarity };
+}
+
+export function executeSmartDismantle(
+  state: GameState,
+  filter: SmartDismantleFilter,
+): { count: number; stars: number; shards: number } {
+  const preview = previewSmartDismantle(state, filter);
+  if (preview.count === 0) {
+    return { count: 0, stars: 0, shards: 0 };
+  }
+  const removeIds = new Set(preview.targets.map((i) => i.id));
+  state.inventory = state.inventory.filter((i) => !removeIds.has(i.id));
+  state.stars += preview.stars;
+  state.upgradeShards += preview.shards;
+  state.stats.totalSold += preview.count;
+  return { count: preview.count, stars: preview.stars, shards: preview.shards };
+}
+
+export function markStorySeen(state: GameState, storyId: StoryId): void {
+  if (!state.seenStories.includes(storyId)) {
+    state.seenStories.push(storyId);
+  }
 }
