@@ -496,7 +496,7 @@ export function runSingleExploreEncounter(
         isMiniBoss: e.isMiniBoss,
         isRareEnemy: e.isRare,
         idleAnim: e.idleAnim,
-        aiKind: e.aiKind,
+        aiKind: e.aiKind ?? 'normal',
         fixedDamageTaken: e.fixedDamageTaken,
         enrageThreshold: e.enrageThreshold,
         chargeMoveName: e.chargeMoveName,

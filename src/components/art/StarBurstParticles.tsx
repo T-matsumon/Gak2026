@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+
 const STARS = Array.from({ length: 12 }, (_, idx) => {
   const angle = (idx / 12) * Math.PI * 2;
   const dist = idx % 2 === 0 ? 58 : 42;

@@ -200,7 +200,13 @@ export function simulateBattle(
   let playerTurnCount = 0;
   let enemyTurnCount = 0;
   let phase2Triggered = false;
-  let enemyVariant: 'normal' | 'enraged' = 'normal';
+  const dynamicState: {
+    enemyVariant: 'normal' | 'enraged';
+    playerStatus: { id: StatusEffectId; turns: number } | null;
+  } = {
+    enemyVariant: 'normal',
+    playerStatus: null,
+  };
   let enemyAtk = enemy.atk;
   let invincibleTurns = stats.invincibleTurns;
   let reviveAvailable = stats.reviveFull;
@@ -216,7 +222,6 @@ export function simulateBattle(
   let weaknessAnnounced = false;
   let weaknessUsed = false;
 
-  let playerStatus: { id: StatusEffectId; turns: number } | null = null;
   let enemyStatus: { id: StatusEffectId; turns: number } | null = null;
 
   let damageDealt = 0;
@@ -240,7 +245,7 @@ export function simulateBattle(
       return { kind: 'attack', icon: '🛡️', label: '鉄壁トゲ', detail: '被ダメ常に1固定', danger: 'normal' };
     }
     if (aiKind === 'scarfy') {
-      if (enemyVariant === 'enraged') {
+      if (dynamicState.enemyVariant === 'enraged') {
         return { kind: 'self_destruct', icon: '💥', label: '凶暴自爆', detail: '次ターン大ダメージ自爆！', danger: 'critical' };
       }
       return { kind: 'attack', icon: '⚔️', label: '体当たり', detail: 'HP30%以下で凶暴化', danger: 'normal' };
@@ -328,7 +333,7 @@ export function simulateBattle(
       enemyMaxHp,
       nextEnemyIntent: evt.nextEnemyIntent ?? getNextIntent(),
       enemyPhase2: phase2Triggered,
-      enemyVariant,
+      enemyVariant: dynamicState.enemyVariant,
       summonName: summonHp > 0 ? summonName : undefined,
       summonHp: summonHp > 0 ? Math.max(0, Math.round(summonHp)) : undefined,
       summonMaxHp: summonMaxHp > 0 && summonHp > 0 ? summonMaxHp : undefined,
@@ -358,10 +363,10 @@ export function simulateBattle(
     if (enemyHp <= 0) return;
     if (
       aiKind === 'scarfy' &&
-      enemyVariant === 'normal' &&
+      dynamicState.enemyVariant === 'normal' &&
       enemyHp / enemyMaxHp <= (enemy.enrageThreshold ?? 0.3)
     ) {
-      enemyVariant = 'enraged';
+      dynamicState.enemyVariant = 'enraged';
       pushEvent({
         kind: 'transform',
         actor: enemy.name,
@@ -434,7 +439,7 @@ export function simulateBattle(
     const critChance = Math.min(0.95, stats.critRate + (critBuffTurns > 0 ? 0.12 : 0));
     const isCrit = canCrit && rng.chance(critChance);
     const critMult = isCrit ? stats.critDmg : 1;
-    const curseMult = playerStatus?.id === 'curse' ? 0.8 : 1;
+    const curseMult = dynamicState.playerStatus?.id === 'curse' ? 0.8 : 1;
     const atkBuffMult = 1 + playerAtkBuffPct / 100;
     const isWeakness = Boolean(enemy.weaknessAbility && state.equippedAbility === enemy.weaknessAbility);
     const weaknessMult = isWeakness ? 1.45 : 1;
@@ -566,7 +571,7 @@ export function simulateBattle(
           isPlayerSide: true,
         });
       } else {
-        playerStatus = { id: opts.status, turns: 2 };
+        dynamicState.playerStatus = { id: opts.status, turns: 2 };
         statusInflicted[opts.status] = (statusInflicted[opts.status] ?? 0) + 1;
         pushEvent({
           kind: 'status',
@@ -582,7 +587,7 @@ export function simulateBattle(
       reviveAvailable = false;
       revivedUsed = true;
       playerHp = playerMaxHp;
-      playerStatus = null;
+      dynamicState.playerStatus = null;
       pushEvent({
         kind: 'revive',
         actor: 'マキシムトマト',
@@ -596,8 +601,8 @@ export function simulateBattle(
   while (playerHp > 0 && enemyHp > 0 && turn < maxTurns) {
     const pSpdEff =
       stats.spd *
-      (playerStatus?.id === 'shock' ? 0.72 : 1) *
-      (playerStatus?.id === 'freeze' ? 0.65 : 1);
+      (dynamicState.playerStatus?.id === 'shock' ? 0.72 : 1) *
+      (dynamicState.playerStatus?.id === 'freeze' ? 0.65 : 1);
     const eSpdEff =
       enemy.spd *
       (enemyStatus?.id === 'shock' ? 0.74 : 1) *
@@ -613,7 +618,7 @@ export function simulateBattle(
       if (critBuffTurns > 0) critBuffTurns -= 1;
 
       if (stats.regenPct > 0 && playerHp < playerMaxHp) {
-        const curseHealMult = playerStatus?.id === 'curse' ? 0.55 : 1;
+        const curseHealMult = dynamicState.playerStatus?.id === 'curse' ? 0.55 : 1;
         const heal = Math.max(1, Math.round(playerMaxHp * stats.regenPct * curseHealMult));
         playerHp = Math.min(playerMaxHp, playerHp + heal);
         pushEvent({
@@ -625,8 +630,8 @@ export function simulateBattle(
         });
       }
 
-      if (playerStatus) {
-        if (playerStatus.id === 'burn') {
+      if (dynamicState.playerStatus) {
+        if (dynamicState.playerStatus.id === 'burn') {
           const burnDmg = Math.max(1, Math.round(playerMaxHp * 0.055));
           if (invincibleTurns <= 0) {
             playerHp = Math.max(1, playerHp - burnDmg);
@@ -641,21 +646,21 @@ export function simulateBattle(
             });
           }
         }
-        if (playerStatus.id === 'stun' || (playerStatus.id === 'freeze' && rng.chance(0.45))) {
+        if (dynamicState.playerStatus.id === 'stun' || (dynamicState.playerStatus.id === 'freeze' && rng.chance(0.45))) {
           pushEvent({
             kind: 'status',
             actor: '主人公',
-            text: `${STATUS_NAME_JA[playerStatus.id]}で動けなかった！`,
-            status: playerStatus.id,
+            text: `${STATUS_NAME_JA[dynamicState.playerStatus.id]}で動けなかった！`,
+            status: dynamicState.playerStatus.id,
             isPlayerSide: false,
           });
-          playerStatus.turns -= 1;
-          if (playerStatus.turns <= 0) playerStatus = null;
+          dynamicState.playerStatus.turns -= 1;
+          if (dynamicState.playerStatus.turns <= 0) dynamicState.playerStatus = null;
           if (invincibleTurns > 0) invincibleTurns -= 1;
           continue;
         }
-        playerStatus.turns -= 1;
-        if (playerStatus.turns <= 0) playerStatus = null;
+        dynamicState.playerStatus.turns -= 1;
+        if (dynamicState.playerStatus.turns <= 0) dynamicState.playerStatus = null;
       }
 
       const actions = rng.chance(stats.doubleActionChance) ? 2 : 1;
@@ -803,7 +808,7 @@ export function simulateBattle(
       }
 
       // 1) Scarfy enraged self-destruct
-      if (aiKind === 'scarfy' && enemyVariant === 'enraged') {
+      if (aiKind === 'scarfy' && dynamicState.enemyVariant === 'enraged') {
         scarfyExploded = true;
         const boomDmg = calcDamage(enemyAtk, stats.def, 0.3, 2.5, rng);
         enemyHp = 0;
