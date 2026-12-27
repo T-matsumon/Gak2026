@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: TypeScript typecheck
+        run: |
+          set -o pipefail
+          npm run typecheck 2>&1 | tee /tmp/typecheck.log || {
+            echo "::error::$(tail -n 30 /tmp/typecheck.log | tr '\n' ' ')"
+            exit 1
+          }
+
+      - name: Engine unit tests
+        run: |
+          set -o pipefail
+          npm run test:engine 2>&1 | tee /tmp/test.log || {
+            echo "::error::$(tail -n 30 /tmp/test.log | tr '\n' ' ')"
+            exit 1
+          }
+
+      - name: 90-day balance simulator (strict)
+        run: |
+          set -o pipefail
+          npm run simulate:strict 2>&1 | tee /tmp/sim.log || {
+            echo "::error::$(tail -n 30 /tmp/sim.log | tr '\n' ' ')"
+            exit 1
+          }
+
+      - name: Production PWA build
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee /tmp/build.log || {
+            echo "::error::$(tail -n 30 /tmp/build.log | tr '\n' ' ')"
+            exit 1
+          }
+
+      - name: Offline bundle audit
+        run: npm run check:offline
+
+      - name: Install Playwright Chromium for smoke test
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Mobile 390x844 & Offline reload smoke test
+        run: npm run smoke
